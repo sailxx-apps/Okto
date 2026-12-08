@@ -1,6 +1,7 @@
 // Optional cloud sync through Firebase (free Spark plan). Without VITE_FIREBASE_* the app stays local-only.
 import type { User } from 'firebase/auth';
 import { initialMerge } from './merge';
+import { newPasswordIssue } from './passwordPolicy';
 import type { Collection } from './model';
 import { store } from './store.svelte';
 import { androidCall, isBundledAndroid } from './android';
@@ -66,6 +67,7 @@ class Sync {
   }
 
   async emailAuth(mode: 'login' | 'register' | 'link', email: string, password: string) {
+    if (mode !== 'login' && newPasswordIssue(password)) throw new Error('Invalid new password');
     await this.start();
     if (!this.fb) throw new Error('Firebase is unavailable');
     const { auth, authMod } = this.fb;
