@@ -682,8 +682,6 @@
   .focus-options .frow { padding-inline: 8px; }
   .fcard {
     container-type: inline-size; border-radius: 26px; padding: 16px 18px 0; overflow: hidden;
-    background: var(--focus-glass);
-    box-shadow: var(--glass-edge), var(--glass-lift);
   }
   .ftop { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; min-height: 44px; font-size: 13px; color: var(--muted); }
   .ftitle { display: inline-flex; align-items: center; gap: 8px; min-width: 0; color: var(--ink); font-size: 15px; font-weight: 600; }

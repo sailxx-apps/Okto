@@ -69,6 +69,7 @@
   </SettingsGroup>
 
   <SettingsGroup id="profile" icon="user" title={store.t('profile')} summary={s.name || store.t('namePh')}>
+    <label class="switch"><span>{store.t('showGreeting')}</span><input type="checkbox" checked={s.showGreeting} onchange={(e) => store.updateSettings({ showGreeting: e.currentTarget.checked })} /><i></i></label>
     <button class="line-btn wide" type="button" onclick={() => (profile = true)}>{s.name || store.t('namePh')} · {store.t('editGreeting')}</button>
   </SettingsGroup>
 
@@ -133,7 +134,7 @@
   <a class="ask" href="https://t.me/arkhitkovv" target="_blank" rel="noopener noreferrer">
     <span class="chip"><Icon name="send" size={17} /></span>
     <span class="txt"><b>{store.t('askTg')}</b><small>{store.t('askTgSub')}</small></span>
-    <span class="arrow" aria-hidden="true">↗</span>
+    <span class="arrow"><Icon name="external" size={18} /></span>
   </a>
 
   <form method="dialog"><button class="solid-btn">{store.t('done')}</button></form>
@@ -150,5 +151,5 @@
   .ask .txt { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
   .ask b { font-size: 16px; font-weight: 600; }
   .ask small { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .ask .arrow { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); font-size: 14px; }
+  .ask .arrow { display: grid; place-items: center; flex: 0 0 auto; width: 28px; height: 28px; border-radius: 50%; background: var(--ink); color: var(--bg); }
 </style>

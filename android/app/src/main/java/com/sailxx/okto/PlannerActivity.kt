@@ -79,15 +79,14 @@ class PlannerActivity : ComponentActivity() {
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.TRANSPARENT
         @Suppress("DEPRECATION")
-        window.navigationBarColor = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) Color.BLACK else Color.TRANSPARENT
+        window.navigationBarColor = Color.TRANSPARENT
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         container = FrameLayout(this).apply { setBackgroundColor(getColor(R.color.bar)) }
         ViewCompat.setOnApplyWindowInsetsListener(container) { view, insets ->
-            val safe = insets.getInsets(
-                WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout() or WindowInsetsCompat.Type.ime()
-            )
-            view.setPadding(safe.left, safe.top, safe.right, safe.bottom)
-            // The WebView fits inside these insets, so it doesn't need additional CSS safe-area padding.
+            val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            // Both insets are measured from the window edge. The taller one bounds the WebView.
+            view.setPadding(bars.left, bars.top, bars.right, maxOf(bars.bottom, ime.bottom))
             WindowInsetsCompat.CONSUMED
         }
         val assets = WebViewAssetLoader.Builder()

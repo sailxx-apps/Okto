@@ -66,7 +66,7 @@
   $effect(() => { if (ed.isNew) setTimeout(() => titleEl?.focus(), 60); });
 </script>
 
-<Sheet title={ed.isNew ? store.t('newNote') : store.t('notes')} onclose={close} class="note-editor-sheet" top>
+<Sheet title={ed.isNew ? store.t('newNote') : store.t('notes')} onclose={close} top>
   {#snippet head()}
     <button class="icon-btn" class:on={draft.pinned} type="button" aria-pressed={draft.pinned} aria-label={draft.pinned ? store.t('noteUnpin') : store.t('notePin')} title={draft.pinned ? store.t('noteUnpin') : store.t('notePin')} onclick={() => (draft.pinned = !draft.pinned)}><Icon name="pin" /></button>
     <div class="palette-anchor">
@@ -88,7 +88,7 @@
     <input class="title" maxlength="200" aria-label={store.t('noteTitlePh')} placeholder={store.t('noteTitlePh')} bind:value={draft.title} bind:this={titleEl} />
     <textarea class="body" rows="5" maxlength="20000" aria-label={store.t('noteBodyPh')} placeholder={store.t('noteBodyPh')} bind:value={draft.body}></textarea>
 
-    <footer class="editor-footer">
+    <div class="note-actions">
       <Attachments bind:items={draft.attachments} onadd={(id) => added.push(id)} compact>
         {#snippet trailing()}
           <button type="button" class="copy-note" disabled={!copyText} onclick={copyNote}>
@@ -98,29 +98,25 @@
         {/snippet}
       </Attachments>
       {#if copyStatus && !copyStatus.ok}<p class="copy-error" role="status">{store.t('noteCopyFailed')}</p>{/if}
-      <div class="row-btns" class:single={ed.isNew}>
-        {#if !ed.isNew}<button class="line-btn danger" type="button" onclick={onDelete}>{store.t('delete')}</button>{/if}
-        <button class="solid-btn" type="button" onclick={shut}>{store.t('done')}</button>
-      </div>
-    </footer>
+    </div>
   </div>
+
+  {#snippet footer()}
+    <div class="row-btns" class:single={ed.isNew}>
+      {#if !ed.isNew}<button class="line-btn danger" type="button" onclick={onDelete}>{store.t('delete')}</button>{/if}
+      <button class="solid-btn" type="button" onclick={shut}>{store.t('done')}</button>
+    </div>
+  {/snippet}
 </Sheet>
 
 <style>
-  :global(.sheet.note-editor-sheet[open]) { display: flex; flex-direction: column; }
-  @media (min-width: 561px) {
-    :global(.sheet.note-editor-sheet) { height: min(720px, calc(100dvh - 56px)); }
-  }
-  @media (max-width: 560px) {
-    :global(.sheet.note-editor-sheet) { height: calc(100dvh - max(20px, calc(env(safe-area-inset-top) + 8px))); }
-  }
-  .ed { flex: 1; display: flex; flex-direction: column; gap: 12px; }
-  .editor-footer { flex: none; display: grid; gap: 10px; padding: 10px 0 max(12px, env(safe-area-inset-bottom)); border-top: 1px solid var(--line); }
+  .ed { min-height: 100%; display: flex; flex-direction: column; gap: 8px; }
+  .note-actions { flex: none; display: grid; gap: 6px; }
   .copy-note:disabled { opacity: .4; cursor: default; }
   .copy-note span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .copy-error { margin: 0; text-align: right; color: var(--muted); font-size: 13px; }
   .title { width: 100%; border: 0; background: none; outline: none; padding: 0; font-family: var(--sans); font-size: 29px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
-  .body { flex: 1; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 0; font-size: 17px; line-height: 1.6; min-height: 88px; color: var(--ink); }
+  .body { flex: 1; width: 100%; border: 0; background: none; resize: none; outline: none; padding: 0; font-size: 17px; line-height: 1.6; min-height: 88px; field-sizing: content; color: var(--ink); }
   .title:focus-visible, .body:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; border-radius: 4px; }
   .title::placeholder, .body::placeholder { color: var(--muted); opacity: .7; }
   .icon-btn.on { color: var(--primary); }

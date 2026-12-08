@@ -6,7 +6,7 @@
   import { router, type HabitsTab } from '../lib/router.svelte';
   import { addDays, startOfWeek, weekday } from '../lib/date';
   import { fmtWeekdayShort } from '../lib/i18n';
-  import { habitStreak, habitsOn } from '../lib/life';
+  import { habitStreak } from '../lib/life';
   import { dayTaskStats } from '../lib/stats';
   import { occursOn } from '../lib/recurrence';
   import type { Task } from '../lib/model';
@@ -14,8 +14,6 @@
   const tab = $derived(router.tab);
   const setTab = (t: HabitsTab) => { router.tab = t; };
   const week = $derived(Array.from({ length: 7 }, (_, i) => addDays(store.today, i - 6)));
-  const doneToday = $derived(habitsOn(store.habits, store.today).filter((x) => x.done).length);
-  const dueToday = $derived(habitsOn(store.habits, store.today).length);
   const taskStats = $derived(dayTaskStats(store.tasks.filter((t) => t.kind === 'task'), store.today));
   const weekday1 = (k: string) => new Intl.DateTimeFormat(store.lang === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'narrow' }).format(new Date(`${k}T12:00:00`));
   const weekNames = $derived.by(() => {
@@ -40,7 +38,7 @@
   <div class="page-head">
     <div>
       <h1 class="page-title">{store.t('navHabits')}</h1>
-      <p class="page-sub">{tab === 'tasks' ? store.t('todayOf')(taskStats.done, taskStats.total) : store.habits.length ? store.t('habitsOf')(doneToday, dueToday) : store.t('habitNone')}</p>
+      {#if tab === 'tasks'}<p class="page-sub">{store.t('todayOf')(taskStats.done, taskStats.total)}</p>{/if}
     </div>
     <button type="button" class="add-new" onclick={() => (tab === 'tasks' ? store.openNewTask() : store.openNewHabit())}><Icon name="plus" size={18} /><span>{store.t(tab === 'tasks' ? 'newTask' : 'newHabit')}</span></button>
   </div>
@@ -84,6 +82,7 @@
 </div>
 
 <style>
+  .page-head { align-items: center; }
   .add-new {
     display: inline-flex; align-items: center; gap: 8px; flex: 0 0 auto;
     height: 44px; padding: 0 16px 0 12px; border-radius: var(--r-key);
@@ -94,14 +93,19 @@
   .add-new:hover { filter: brightness(1.08); }
   .add-new:active { transform: translateY(2px); }
   .add-new :global(svg) { stroke-width: 2.4; }
+  @media (max-width: 360px) {
+    .page-head { gap: 8px; }
+    .page-head .page-title { font-size: 24px; }
+    .add-new { gap: 5px; padding-inline: 8px; font-size: 14px; }
+  }
 
   /* Habits | Tasks switch: one glass capsule */
-  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 16px 0 14px; padding: 4px; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
-  .seg button { height: 38px; border-radius: 14px; font-size: 15px; font-weight: 500; color: var(--muted); transition: background-color 150ms ease, color 150ms ease; }
+  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 0 10px; padding: 4px; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
+  .seg button { height: 32px; border-radius: 14px; font-size: 15px; font-weight: 500; color: var(--muted); transition: background-color 150ms ease, color 150ms ease; }
   .seg button[aria-selected='true'] { color: var(--ink); font-weight: 600; }
 
-  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-  li { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border-radius: 22px; background: var(--glass-fill); box-shadow: var(--glass-edge); flex-wrap: wrap; }
+  .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  li { display: flex; align-items: center; gap: 6px 12px; padding: 8px 14px; border-radius: 22px; background: var(--glass-fill); box-shadow: var(--glass-edge); flex-wrap: wrap; }
   li.rest { opacity: .62; }
   .tick { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; color: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, var(--line)); transition: background 150ms ease, color 150ms ease, transform 120ms var(--ease); }
   .tick :global(svg) { stroke-width: 2.6; }

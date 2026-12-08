@@ -1,18 +1,32 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
   import { store } from '../lib/store.svelte';
-  import { addDays } from '../lib/date';
-  import { relDay } from '../lib/i18n';
+  import { addDays, startOfWeek, weekday } from '../lib/date';
+  import { fmtWeekdayShort, relDay } from '../lib/i18n';
   import { isDoneOn } from '../lib/recurrence';
   import { PRIORITY_COLORS, type Task } from '../lib/model';
 
-  let { task, date, showDate = false }: { task: Task; date: string | null; showDate?: boolean } = $props();
+  let { task, date, showDate = false, compact = false }: { task: Task; date: string | null; showDate?: boolean; compact?: boolean } = $props();
 
   const done = $derived(isDoneOn(task, date ?? ''));
   const list = $derived(store.listOf(task));
   const subDone = $derived(task.subtasks.filter((s) => s.done).length);
   const overdue = $derived(!task.repeat && !task.done && task.date !== null && task.date < store.today);
   const dateLabel = $derived(date ? relDay(store.lang, date, store.today, addDays(store.today, 1), addDays(store.today, -1)) : '');
+  const frequency = $derived.by(() => {
+    const r = task.repeat;
+    if (!compact || !r) return '';
+    if (r.freq === 'weekday') return store.t('rWeekday');
+    const every = r.interval === 1
+      ? store.t(({ day: 'rDay', week: 'rWeek', month: 'rMonth' } as const)[r.freq])
+      : store.t('repeatEvery')(r.freq, r.interval);
+    if (r.freq !== 'week' || !r.days?.length) return every;
+    const first = startOfWeek(store.today, store.weekStart);
+    const days = Array.from({ length: 7 }, (_, i) => addDays(first, i))
+      .filter((d) => r.days?.includes(weekday(d)))
+      .map((d) => fmtWeekdayShort(store.lang, d)).join(' ');
+    return r.interval === 1 ? days : `${every} · ${days}`;
+  });
 
   /* Swipe left (touch) reveals «Tomorrow» / «Delete». */
   let dx = $state(0);
@@ -56,7 +70,7 @@
   }
 </script>
 
-<div class="row-wrap" class:tinted={task.color} style:--tc={store.colorOf(task)}>
+<div class="row-wrap" class:tinted={task.color} class:compact style:--tc={store.colorOf(task)}>
   <div class="swipe-actions" class:show={dx < 0} aria-hidden={!open}>
     <button type="button" class="sa later" onclick={tomorrow}>{store.t('moveTomorrow')}</button>
     <button type="button" class="sa del" onclick={remove}><Icon name="trash" size={20} /></button>
@@ -83,16 +97,23 @@
           {#if showDate && dateLabel}{dateLabel}{#if task.start} · {/if}{/if}{task.start ?? ''}
         </span>
       </div>
-      <div class="line2">
-        <span class="no">№{String(store.taskNo.get(task.id) ?? 0).padStart(3, "0")}</span>
-        {#if list}<span class="lst" style:--c={list.color}>{list.name}</span>{/if}
-        {#if task.subtasks.length}<span>{subDone}/{task.subtasks.length}</span>{/if}
-        {#if task.focusMinutes}<span class="ic"><Icon name="tomato" size={14} />{store.t('durMin')(task.focusMinutes)}</span>{/if}
-        {#if task.repeat}<span class="ic"><Icon name="repeat" size={14} /></span>{/if}
-        {#if task.reminder !== null && task.start}<span class="ic"><Icon name="bell" size={14} /></span>{/if}
-        {#if task.note}<span class="ic"><Icon name="note" size={14} /></span>{/if}
-        {#if task.attachments.length}<span class="ic"><Icon name="clip" size={14} />{task.attachments.length}</span>{/if}
-      </div>
+      {#if compact}
+        <div class="line2">
+          {#if list}<span class="lst" style:--c={list.color}>{list.name}</span>{/if}
+          {#if frequency}<span class="ic"><Icon name="repeat" size={14} />{frequency}</span>{/if}
+        </div>
+      {:else}
+        <div class="line2">
+          <span class="no">№{String(store.taskNo.get(task.id) ?? 0).padStart(3, "0")}</span>
+          {#if list}<span class="lst" style:--c={list.color}>{list.name}</span>{/if}
+          {#if task.subtasks.length}<span>{subDone}/{task.subtasks.length}</span>{/if}
+          {#if task.focusMinutes}<span class="ic"><Icon name="tomato" size={14} />{store.t('durMin')(task.focusMinutes)}</span>{/if}
+          {#if task.repeat}<span class="ic"><Icon name="repeat" size={14} /></span>{/if}
+          {#if task.reminder !== null && task.start}<span class="ic"><Icon name="bell" size={14} /></span>{/if}
+          {#if task.note}<span class="ic"><Icon name="note" size={14} /></span>{/if}
+          {#if task.attachments.length}<span class="ic"><Icon name="clip" size={14} />{task.attachments.length}</span>{/if}
+        </div>
+      {/if}
     </div>
   </div>
 </div>
@@ -102,6 +123,13 @@
   .row-wrap { position: relative; overflow: hidden; border-radius: 16px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
   .row-wrap::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 5px; background: var(--tc); pointer-events: none; }
   .row-wrap.tinted { background: color-mix(in srgb, var(--tc) 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
+  .compact::before { width: 3px; }
+  .compact.tinted { background: color-mix(in srgb, var(--tc) 8%, var(--bg)); }
+  .compact .row { align-items: center; gap: 10px; min-height: 74px; padding: 8px 12px; }
+  .compact .title { font-size: 18px; }
+  .compact .when { font-size: 12px; }
+  .compact .line2 { margin-top: 4px; font-size: 13px; overflow-wrap: anywhere; }
+  .compact .line2 :global(svg), .compact .lst::before { flex: none; }
   .swipe-actions { position: absolute; inset: 0 0 0 auto; display: flex; visibility: hidden; }
   .swipe-actions.show { visibility: visible; }
   .sa { width: 74px; height: 100%; display: grid; place-items: center; color: #fff; font-size: 13px; font-weight: 600; }

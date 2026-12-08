@@ -103,7 +103,6 @@
   const W = 300, H = 100;
   const prodPts = $derived(prod.series.map((n, k) => [(k / Math.max(1, prod.series.length - 1)) * W, H - (n / 100) * H] as const));
   const prodLine = $derived(prodPts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' '));
-  const prodArea = $derived(`${prodLine} L${W} ${H} L0 ${H} Z`);
 
   /* ---------- goal ---------- */
   let goalOpen = $state(false);
@@ -265,14 +264,16 @@
 {/snippet}
 
 <div class="page home" class:android-home={isBundledAndroid}>
-  <div class="page-head">
-    <div class="hello">
-      <button type="button" class="greet" onclick={() => (profile = true)} title={store.t('editGreeting')}>
-        <h1 class="page-title">{greeting}</h1>
-      </button>
-      {#if !isBundledAndroid}<p class="greet-sub">{store.t('greetSub')}</p>{/if}
+  {#if s.showGreeting}
+    <div class="page-head">
+      <div class="hello">
+        <button type="button" class="greet" onclick={() => (profile = true)} title={store.t('editGreeting')}>
+          <h1 class="page-title">{greeting}</h1>
+        </button>
+        {#if !isBundledAndroid}<p class="greet-sub">{store.t('greetSub')}</p>{/if}
+      </div>
     </div>
-  </div>
+  {/if}
 
 
   <div class="tabs" use:glassGlide role="tablist">
@@ -293,7 +294,7 @@
       <div class="blk" class:dragging={dragKey === keyOf(b)} class:resizing={resizing === keyOf(b)} data-key={keyOf(b)}
         style:grid-column="span {sz.w}" style:grid-row="span {sz.h}"
         onpointerdown={(e) => dragDown(e, b)} onpointermove={dragMove} onpointerup={gestureUp} onpointercancel={gestureUp}>
-        <div class="cell {b.type}" class:acc={!!tint} class:tint={!!tint} role="button" tabindex="0" aria-disabled={editing}
+        <div class="cell {b.type}" class:short={sz.h === 1 && b.type !== 'github' && b.type !== 'leetcode' && b.type !== 'leetstats'} class:acc={!!tint} class:tint={!!tint} role="button" tabindex="0" aria-disabled={editing}
           style:--cc={counter?.color} style:--bc={tint} style:--tint-ink={tint ? inkOnTint(tint) : undefined}
           onclick={() => open(b)} onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(b); }}>
 
@@ -356,9 +357,7 @@
                 <div class="yl"><span>100%</span><span>50%</span><span>0%</span></div>
                 <div class="plot">
                   <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none">
-                    <defs><linearGradient id="prg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".22" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient></defs>
-                    <path class="grid" d="M0 0H{W}M0 {H / 2}H{W}M0 {H}H{W}" />
-                    <path class="area" d={prodArea} fill="url(#prg)" />
+                    <path class="grid" d="M0 {H / 2}H{W}M0 {H}H{W}" />
                     <path class="ln" d={prodLine} />
                   </svg>
                   {#if prodPts.length}<i class="dot" style:left="{(prodPts[prodPts.length - 1][0] / W) * 100}%" style:top="{prodPts[prodPts.length - 1][1]}%"></i>{/if}
@@ -370,7 +369,7 @@
             {@render head('flag', store.t('bGoal'))}
             {#if goal.title}
               <span class="goal-t">{goal.title}</span>
-              <span class="sub">{goal.due ? `${store.t('until')} ${goalDue} · ${store.t('daysLeft')(goalDays ?? 0)}` : ''}</span>
+              {#if goal.due}<span class="sub">{store.t('until')} {goalDue} · {store.t('daysLeft')(goalDays ?? 0)}</span>{/if}
               <div class="gp"><span class="gbar"><i style:width="{goal.pct}%"></i></span><b>{goal.pct}%</b></div>
             {:else}
               <span class="goal-t dim">{store.t('goalEmpty')}</span>
@@ -391,8 +390,11 @@
           {:else if b.type === 'habits'}
             {@render head('habit', store.t('bHabits'))}
             <span class="read"><Digits class="big" text={`${habitsDone}/${habitsTotal}`} delay={i * 90} /></span>
-            {@render bar(lit(ratio(habitsDone, habitsTotal)))}
-            <span class="meta">{habitsTotal ? store.t('habitsOf')(habitsDone, habitsTotal) : store.t('habitNone')}</span>
+            {#if habitsTotal}
+              {@render bar(lit(ratio(habitsDone, habitsTotal)))}
+            {:else}
+              <span class="meta">{store.t('habitNone')}</span>
+            {/if}
 
           {:else if b.type === 'health'}
             {@render head('drop', store.t('hWater'))}
@@ -424,20 +426,21 @@
             {:else}
               <span class="read"><Digits class="big dim" text="--:--" delay={i * 90} /><span class="nt"><small>{store.t('nothingNext')}</small></span></span>
             {/if}
-            <div class="line" aria-hidden="true">
-              {#each [6, 9, 12, 15, 18, 21] as h}<span class="hr" style:left="{pct(h * 60)}%">{p2(h)}</span>{/each}
-              {#each todayTimed as it (it.task.id)}
-                {@const a = pct(toMin(it.task.start!))}
-                <i class="slot" class:done={isDoneOn(it.task, it.date)} style:left="{a}%" style:width="max(4px, {pct(toMin(it.task.start!) + it.task.duration) - a}%)"></i>
-              {/each}
-              <b class="now" style:left="{pct(minutesNow(store.now))}%"></b>
-            </div>
+            {#if todayTimed.length}
+              <div class="line" aria-hidden="true">
+                {#each [6, 9, 12, 15, 18, 21] as h}<span class="hr" style:left="{pct(h * 60)}%">{p2(h)}</span>{/each}
+                {#each todayTimed as it (it.task.id)}
+                  {@const a = pct(toMin(it.task.start!))}
+                  <i class="slot" class:done={isDoneOn(it.task, it.date)} style:left="{a}%" style:width="max(4px, {pct(toMin(it.task.start!) + it.task.duration) - a}%)"></i>
+                {/each}
+                <b class="now" style:left="{pct(minutesNow(store.now))}%"></b>
+              </div>
+            {/if}
 
           {:else if counter}
             {@render head('plus', counter.name || store.t('counter'))}
             <span class="read"><Digits class="big" text={String(counter.count)} delay={i * 90} /><em>/{counter.target}</em></span>
             {@render bar(lit(counter.count / counter.target))}
-            <span class="meta">{store.t('goalLine')(String(counter.target))}</span>
           {/if}
         </div>
         {#if editing}
@@ -518,27 +521,22 @@
   .greet .page-title { overflow-wrap: anywhere; font-size: clamp(24px, 6vw, 30px); font-weight: 650; letter-spacing: -.025em; }
   .greet:hover .page-title { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: var(--line); }
 
-  /* Period tabs; the layout switch sits quietly at the end of the row */
-  .tabs .edit-btn { margin: 0 0 8px auto; padding: 5px 13px; border-radius: 99px; font-size: 13px; font-weight: 500; line-height: 1.3; color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); transition: background-color 150ms ease; }
+  /* Period tabs */
+  .tabs { --glide-radius: 12px; display: flex; align-items: center; gap: 8px; margin-top: 18px; }
+  .tabs button { position: relative; min-height: 36px; padding: 0 8px; font-size: 15px; font-weight: 500; color: var(--muted); white-space: nowrap; transition: color 150ms ease; }
+  .tabs button[aria-selected='true'] { color: var(--ink); font-weight: 600; }
+  .tabs .edit-btn { margin-inline-start: auto; border-radius: var(--glide-radius); color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); transition: background-color 150ms ease; }
   .tabs .edit-btn:hover, .tabs .edit-btn.on { background: color-mix(in srgb, var(--ink) 13%, transparent); }
   .tabs .edit-btn.on { font-weight: 600; }
-  /* Period tabs */
-  .tabs { display: flex; align-items: flex-end; gap: 8px; margin-top: 18px; border-bottom: 1px solid var(--line); }
-  .tabs button { position: relative; padding: 0 0 10px; font-size: 15px; font-weight: 500; color: var(--muted); transition: color 150ms ease; }
-  .tabs { --glide-radius: 12px; }
-  .tabs button[role='tab'] { min-height: 36px; padding: 0 8px; }
-  .tabs button[aria-selected='true'] { color: var(--ink); font-weight: 600; }
   .android-home .tabs { margin-top: 8px; gap: clamp(2px, 1vw, 8px); }
-  .android-home .tabs button[role='tab'] { font-size: 14px; }
-  .android-home .tabs .edit-btn { margin-bottom: 4px; }
+  .android-home .tabs button { font-size: 14px; }
   .android-home .blocks { margin-top: 12px; }
   @media (max-width: 360px) {
-    .android-home .tabs { gap: 2px; }
-    .android-home .tabs button[role='tab'] { padding-inline: 5px; font-size: 13px; }
-    .android-home .tabs .edit-btn { padding-inline: 8px; }
+    .tabs, .android-home .tabs { gap: 2px; }
+    .tabs button, .android-home .tabs button { padding-inline: 5px; font-size: 13px; }
   }
 
-  /* Cards: one anatomy — icon chip, title, big value, small note, round arrow in the corner. */
+  /* Shared dashboard grid. */
   .blocks {
     --t: var(--ink); --td: var(--muted); --tg: color-mix(in srgb, var(--ink) 12%, transparent);
     display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: var(--row);
@@ -563,32 +561,41 @@
     --t: var(--tint-ink); --td: var(--t); --tg: color-mix(in srgb, var(--t) 22%, transparent);
     background: var(--bc);
   }
+  .cell.short { padding-block: 7px; gap: 2px; }
+  .short .sc, .short .pr, .short .tk-stats { gap: 2px; }
+  .short .chip { width: 18px; height: 18px; }
+  .short .chip :global(svg) { width: 12px; height: 12px; }
+  .short .read :global(.big) { font-size: 19px; }
+  .short .goal-t { margin-top: 0; }
+  .short .gp, .short .yl, .short .nt small { display: none; }
+  .short .nxt { flex-wrap: nowrap; gap: 6px; align-items: baseline; }
+  .short .nt { padding-bottom: 0; }
+  .short .nt b { font-size: 12px; -webkit-line-clamp: 1; line-clamp: 1; }
 
   /* No unlit LCD segments behind the figures. */
   .cell :global(.digits .ghost) { display: none; }
 
   /* A small round icon and a quiet caption, then the figure. */
-  .hd { display: flex; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
-  .chip { display: grid; place-items: center; flex: 0 0 auto; width: 26px; height: 26px; border-radius: 50%; background: color-mix(in srgb, var(--t) 8%, transparent); color: var(--td); }
-  .chip :global(svg) { width: 15px; height: 15px; }
-  .ttl { font-size: 12.5px; font-weight: 500; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .sub { font-size: 11.5px; color: var(--td); opacity: .8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .hd { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
+  .chip { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--t) 6%, transparent); color: var(--td); }
+  .chip :global(svg) { width: 14px; height: 14px; }
+  .ttl { font-size: 13px; font-weight: 600; color: var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+  .sub { flex: 0 0 auto; margin: 0; font-size: 11.5px; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .read { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-top: auto; }
-  .read :global(.big) { font-size: clamp(26px, min(14cqi, 30cqh), 40px); font-weight: 500; letter-spacing: -.04em; line-height: .95; }
+  .read :global(.big) { font-size: clamp(22px, min(14cqi, 30cqh), 40px); font-weight: 600; letter-spacing: -.04em; line-height: 1; }
+  .finance .read :global(.big) { font-size: clamp(16px, min(10cqi, 30cqh), 40px); }
   .read :global(.big.dim) { color: var(--td); }
-  .read em { font-style: normal; font-size: 14px; font-weight: 600; color: var(--td); white-space: nowrap; }
-  /* The line that matters (what is left, the state, the best run) sits in a bright pill. */
+  .read em { font-style: normal; font-size: clamp(11px, 8cqi, 14px); font-weight: 600; color: var(--td); white-space: nowrap; }
   .meta { font-size: 12px; font-weight: 500; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 
-  /* One continuous bar; the lit part is the progress. */
-  .segs { display: flex; gap: 3px; width: 100%; height: 4px; margin: 4px 0 2px; }
+  .segs { display: flex; flex: 0 0 4px; gap: 2px; width: 100%; margin: 5px 0 2px; }
   .segs i { flex: 1; border-radius: 99px; background: var(--tg); transition: background-color 300ms ease; }
   .segs i.on { background: var(--t); }
 
   /* Day score: figure, state and a four-step scale with a marker */
   .sc { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; height: 100%; min-height: 0; }
   .scale { width: 100%; margin-top: 8px; }
-  .scale-bar { position: relative; display: flex; gap: 4px; height: 8px; }
+  .scale-bar { position: relative; display: flex; gap: 4px; height: 6px; }
   .scale-bar i { flex: 1; border-radius: 99px; }
   .scale-bar b { position: absolute; top: -7px; width: 0; height: 0; margin-left: -4px; border-inline: 4px solid transparent; border-top: 5px solid var(--t); }
   .scale-lbl { display: flex; margin-top: 4px; }
@@ -596,18 +603,17 @@
   @container (max-height: 120px) { .scale { display: none; } }
 
   /* Productivity: a line over the last two weeks */
-  .pr { display: flex; flex-direction: column; gap: 2px; width: 100%; height: 100%; min-height: 0; color: var(--t); }
-  .chart { flex: 1; min-height: 0; display: flex; gap: 8px; margin-top: 6px; }
+  .pr { display: flex; flex-direction: column; gap: 5px; width: 100%; height: 100%; min-height: 0; color: var(--t); }
+  .chart { flex: 1; min-height: 0; display: flex; gap: 8px; margin: 6px 4px 4px 0; }
   .yl { display: flex; flex-direction: column; justify-content: space-between; font: 500 9.5px var(--mono); color: var(--td); }
   .plot { position: relative; flex: 1; min-width: 0; }
   .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-  .plot .grid { stroke: var(--tg); stroke-width: 1; stroke-dasharray: 3 4; vector-effect: non-scaling-stroke; fill: none; }
+  .plot .grid { stroke: var(--tg); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
   .plot .ln { fill: none; stroke: var(--t); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .plot .area { stroke: none; }
-  .plot .dot { position: absolute; width: 8px; height: 8px; margin: -4px 0 0 -4px; border-radius: 50%; background: var(--t); box-shadow: 0 0 0 3px color-mix(in srgb, var(--t) 18%, transparent); }
+  .plot .dot { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--t); transform: translate(-50%, -50%); }
 
   /* Goal */
-  .goal-t { font-size: 15px; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
+  .goal-t { flex: 0 0 auto; font-size: 15px; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .goal-t.dim { color: var(--td); font-weight: 500; font-size: 13px; }
   .gp { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: auto; }
   .gbar { flex: 1; height: 4px; border-radius: 99px; background: var(--tg); overflow: hidden; }
@@ -644,9 +650,9 @@
   }
   @container (max-width: 519px) and (min-height: 250px) {
     .tk { grid-template-rows: auto minmax(0, 1fr); }
-    .todo { display: block; border-top: 1px solid var(--tg); padding-top: 2px; }
+    .todo { display: block; }
   }
-  .todo li { display: flex; align-items: center; gap: 12px; min-height: 40px; margin: 3px 0; padding: 0 14px; border-radius: 16px; background: color-mix(in srgb, var(--t) 11%, transparent); }
+  .todo li { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 2px 0; padding: 0 8px; border-radius: 12px; }
   .todo .empty { color: var(--td); font-size: 14px; }
   /* Drawn as SVG so the ring stays crisp at any pixel density, even on a gradient card. */
   .ck { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; color: var(--p); transition: transform 120ms ease; }
@@ -660,14 +666,20 @@
   .tm { flex: 0 0 auto; font-size: 12.5px; font-weight: 600; color: var(--td); font-variant-numeric: tabular-nums; }
   .tt:hover .tn { text-decoration: underline; text-decoration-color: var(--td); text-underline-offset: 3px; }
   /* The next open task stands out from the rest of the list. */
-  .todo li:first-child:not(.done) { background: color-mix(in srgb, var(--t) 24%, transparent); box-shadow: inset 0 1px 0 rgb(255 255 255 / 20%); }
+  .todo li:first-child:not(.done) { background: color-mix(in srgb, var(--t) 7%, transparent); }
   .todo li:first-child:not(.done) .tn { font-weight: 700; }
   .todo li.done .tn { color: var(--td); text-decoration: line-through; }
   .editing .todo { pointer-events: none; }
 
   /* Narrow cards show the reading only */
-  @container (max-width: 150px) { .meta { display: none; } }
-  @container (max-height: 84px) { .meta, .segs, .duo { display: none; } }
+  @container (max-width: 150px) {
+    .meta { display: none; }
+    .read { gap: 4px; }
+    .nxt { flex-wrap: wrap; }
+    .nt b { font-size: 13px; }
+  }
+  @container (max-height: 95px) { .goal-t { -webkit-line-clamp: 1; line-clamp: 1; } }
+  @container (max-height: 84px) { .meta, .segs, .duo, .pr .sub, .goal .sub { display: none; } }
 
   /* Edit mode */
   .edit-hint { margin: 10px 2px 0; color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: .02em; }

@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <string name="widget_settings">Настройки виджета</string>
     <string name="app_title">Виджет задач</string>
     <string name="widget_name">Okto · Задачи</string>
@@ -56,7 +56,8 @@
     <string name="habits_widget_description">Привычки на сегодня: отмечайте одним касанием.</string>
     <string name="habits_caption">ПРИВЫЧКИ</string>
     <string name="habits_empty">На сегодня привычек нет</string>
-    <plurals name="streak_days">
+    <!-- The streak widget renders the number separately in large type. -->
+    <plurals name="streak_days" tools:ignore="ImpliedQuantity">
         <item quantity="one">день подряд</item>
         <item quantity="few">дня подряд</item>
         <item quantity="many">дней подряд</item>

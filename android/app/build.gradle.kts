@@ -39,8 +39,8 @@ android {
         applicationId = "com.sailxx.okto"
         minSdk = 24
         targetSdk = 36
-        versionCode = 65
-        versionName = "3.23.7"
+        versionCode = 68
+        versionName = "3.23.10"
     }
 
     sourceSets["main"].assets.srcDir(webAssets)
