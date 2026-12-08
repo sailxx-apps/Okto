@@ -46,7 +46,7 @@
 
 /* Floating tab bar: one soft capsule, the current section is a tinted pill. */
 .tabbar {
-  position: fixed; z-index: 4; left: 12px; right: 12px; bottom: calc(var(--dock-gap, 10px) + var(--dock-safe-bottom));
+  position: fixed; z-index: 4; left: 12px; right: 12px; bottom: calc(var(--dock-gap) + var(--dock-safe-bottom));
   /* One equal column per visible section: switched-off ones leave no gap. */
   display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 2px;
   padding: 5px;
@@ -78,16 +78,16 @@
 .tab[aria-current='page'] { color: var(--primary); }
 .main { padding-bottom: calc(var(--tabbar) + var(--dock-safe-bottom) + 8px); }
 :root {
+  --dock-gap: 4px;
   --dock-safe-bottom: env(safe-area-inset-bottom);
   --chrome: calc(60px + var(--tabbar) + 8px + var(--dock-safe-bottom) + env(safe-area-inset-top));
 }
-.shell.android { --dock-gap: 4px; }
 
 /* The one primary key */
 .fab {
   position: fixed; z-index: 4;
   right: max(16px, calc((100% - 820px) / 2));
-  bottom: calc(var(--tabbar) + var(--dock-safe-bottom) + var(--dock-gap, 10px) - 4px);
+  bottom: calc(var(--tabbar) + var(--dock-safe-bottom) + var(--dock-gap) - 4px);
   width: 52px; height: 52px; border-radius: var(--tabbar-radius);
   display: grid; place-items: center;
   background: var(--primary); color: var(--on-primary);

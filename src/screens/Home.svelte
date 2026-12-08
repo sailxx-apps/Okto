@@ -9,7 +9,6 @@
   import LeetcodeCard from '../components/LeetcodeCard.svelte';
   import LeetStatsCard from '../components/LeetStatsCard.svelte';
   import { store } from '../lib/store.svelte';
-  import { isBundledAndroid } from '../lib/android';
   import { router } from '../lib/router.svelte';
   import { addDays, minutesNow, toMin } from '../lib/date';
   import { relDay } from '../lib/i18n';
@@ -263,14 +262,14 @@
   <span class="read"><Digits class="big" text={big} {delay} />{#if unit}<em>{unit}</em>{/if}</span>
 {/snippet}
 
-<div class="page home" class:android-home={isBundledAndroid}>
+<div class="page home">
   {#if s.showGreeting}
     <div class="page-head">
       <div class="hello">
         <button type="button" class="greet" onclick={() => (profile = true)} title={store.t('editGreeting')}>
           <h1 class="page-title">{greeting}</h1>
         </button>
-        {#if !isBundledAndroid}<p class="greet-sub">{store.t('greetSub')}</p>{/if}
+        <p class="greet-sub">{store.t('greetSub')}</p>
       </div>
     </div>
   {/if}
@@ -528,12 +527,14 @@
   .tabs .edit-btn { margin-inline-start: auto; border-radius: var(--glide-radius); color: var(--ink); background: color-mix(in srgb, var(--ink) 7%, transparent); transition: background-color 150ms ease; }
   .tabs .edit-btn:hover, .tabs .edit-btn.on { background: color-mix(in srgb, var(--ink) 13%, transparent); }
   .tabs .edit-btn.on { font-weight: 600; }
-  .android-home .tabs { margin-top: 8px; gap: clamp(2px, 1vw, 8px); }
-  .android-home .tabs button { font-size: 14px; }
-  .android-home .blocks { margin-top: 12px; }
+  @media (max-width: 899px) {
+    .greet-sub { display: none; }
+    .tabs { margin-top: 8px; gap: clamp(2px, 1vw, 8px); }
+    .tabs button { font-size: 14px; }
+  }
   @media (max-width: 360px) {
-    .tabs, .android-home .tabs { gap: 2px; }
-    .tabs button, .android-home .tabs button { padding-inline: 5px; font-size: 13px; }
+    .tabs { gap: 2px; }
+    .tabs button { padding-inline: 5px; font-size: 13px; }
   }
 
   /* Shared dashboard grid. */
@@ -542,6 +543,7 @@
     display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: var(--row);
     grid-auto-flow: row dense; gap: var(--gap); margin-top: 18px;
   }
+  @media (max-width: 899px) { .blocks { margin-top: 12px; } }
   .blk { position: relative; min-width: 0; min-height: 0; }
 
   /* Cards: quiet surfaces — white on light themes, a step lighter than the page on dark ones. */
