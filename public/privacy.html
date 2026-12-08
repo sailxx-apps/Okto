@@ -53,17 +53,22 @@
         <h2 id="ru-title">Русский</h2>
         <section>
           <h3>1. Сфера действия и разработчик</h3>
-          <p>Политика применяется к сайту Okto, приложению и виджету Android и приложению Windows. Разработчик — Vlad Arkhitkov (sailxx). <a href="https://github.com/sailxx-apps/Okto">Исходный код Okto</a> опубликован под лицензией Apache 2.0. Okto не предназначен для детей младше 13 лет.</p>
+          <p>Политика применяется к сайту Okto, планировщику Okto и его виджету для Android, приложению Windows и отдельному приложению Okto Notes для Android. Разработчик — Vlad Arkhitkov (sailxx). <a href="https://github.com/sailxx-apps/Okto">Исходный код Okto</a> опубликован под лицензией Apache 2.0. Okto не предназначен для детей младше 13 лет.</p>
         </section>
         <section>
           <h3>2. Данные и цели обработки</h3>
           <p>Для работы планировщика на устройстве хранятся введённые вами записи, включая задачи, привычки, заметки, события, сведения о здоровье и финансах, а также настройки и вложения. При входе записи, настройки и метаданные вложений синхронизируются через Cloud Firestore. Содержимое файлов остаётся на устройстве.</p>
           <p>Firebase Authentication обрабатывает email, идентификатор аккаунта, данные аутентификации и, при входе через Google, предоставленные им сведения профиля. Эти данные используются для входа, защиты сессии, подтверждения адреса, восстановления доступа и синхронизации. Okto не хранит пароль в открытом виде.</p>
         </section>
+        <section id="ru-notes">
+          <h3>Okto Notes для Android</h3>
+          <p>Okto Notes хранит заметки, записи дневника, настройки и файлы во внутренней памяти приложения. При добровольном входе в общий аккаунт Okto через Firebase Authentication синхронизируются заметки, включая текст, метки и сведения об удалении. Записи дневника и содержимое файлов не передаются в Firestore. Выход прекращает синхронизацию и сохраняет локальные записи.</p>
+          <p>Удаление заметки при включённой синхронизации распространяется на подключённые устройства. Удаление приложения очищает локальные данные приложения. Запросить удаление облачных данных или аккаунта можно указанным ниже способом. <a href="https://github.com/sailxx-apps/Notes">Исходный код Okto Notes</a> опубликован под лицензией Apache 2.0.</p>
+        </section>
         <section>
           <h3>3. Получатели данных и аналитика</h3>
           <p>Сайт размещён на GitHub Pages. <a href="https://firebase.google.com/support/privacy">Google Firebase</a> обслуживает аккаунты и синхронизацию. Эти сервисы могут обрабатывать технические данные соединения, включая IP-адрес, в том числе за пределами страны пользователя. При подключении Google Календаря в Android в календарь Okto передаются названия задач, даты, время и указанные ссылки. При запросе публичной статистики имя пользователя передаётся стороннему сервису статистики GitHub или LeetCode.</p>
-          <p>Okto не содержит рекламных трекеров и не использует продуктовую аналитику. Данные не продаются и не используются для персонализированной рекламы.</p>
+          <p>Okto и Okto Notes не содержат рекламных трекеров и не использует продуктовую аналитику. Данные не продаются и не используются для персонализированной рекламы.</p>
         </section>
         <section>
           <h3>4. Хранение, удаление и права</h3>
@@ -75,17 +80,22 @@
         <h2 id="en-title">English</h2>
         <section>
           <h3>1. Scope and developer</h3>
-          <p>This policy applies to the Okto website, Android app and widget, and Windows app. The developer is Vlad Arkhitkov (sailxx). <a href="https://github.com/sailxx-apps/Okto">Okto is open source</a> under the Apache 2.0 license. Okto is not intended for children under 13.</p>
+          <p>This policy applies to the Okto website, Android planner and widget, Windows app, and the standalone Okto Notes app for Android. The developer is Vlad Arkhitkov (sailxx). <a href="https://github.com/sailxx-apps/Okto">Okto is open source</a> under the Apache 2.0 license. Okto is not intended for children under 13.</p>
         </section>
         <section>
           <h3>2. Data and purposes</h3>
           <p>Okto stores the content you enter on your device, including tasks, habits, notes, events, health and financial entries, settings, and attachments. When you sign in, Okto syncs entries, settings, and attachment metadata through Cloud Firestore. File contents stay on your device.</p>
           <p>Firebase Authentication processes your email address, account identifier, authentication data and, if you sign in with Google, the profile information Google provides. It processes this data for sign-in, session security, email verification, account recovery, and sync. Okto does not store passwords in plain text.</p>
         </section>
+        <section id="en-notes">
+          <h3>Okto Notes for Android</h3>
+          <p>Okto Notes stores notes, diary entries, settings, and files in the app’s internal storage. If you choose to sign in to your shared Okto account through Firebase Authentication, the app syncs notes, including text, labels, and deletion status. The app does not upload diary entries or file contents to Firestore. Signing out stops sync and keeps your local entries.</p>
+          <p>When sync is enabled, deleting a note propagates to connected devices. Uninstalling the app clears its local app data. See the section below to request deletion of cloud data or your account. <a href="https://github.com/sailxx-apps/Notes">Okto Notes is open source</a> under the Apache 2.0 license.</p>
+        </section>
         <section>
           <h3>3. Recipients and analytics</h3>
           <p>GitHub Pages hosts the website. <a href="https://firebase.google.com/support/privacy">Google Firebase</a> provides account and sync services. These providers may process connection data such as IP addresses, including outside your country. If you connect Google Calendar on Android, task titles, dates, times, and any links you entered are sent to the Okto calendar. If you request public stats, Okto sends the username to a third-party GitHub or LeetCode stats service.</p>
-          <p>Okto does not include advertising trackers or use product analytics. Okto does not sell personal data or use it for personalized advertising.</p>
+          <p>Neither Okto nor Okto Notes includes advertising trackers or use product analytics. Okto does not sell personal data or use it for personalized advertising.</p>
         </section>
         <section>
           <h3>4. Retention, deletion, and rights</h3>
