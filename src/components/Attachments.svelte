@@ -116,7 +116,8 @@
 <style>
   .att.compact { container: attachment-actions / inline-size; }
   .compact .grid { max-height: 22dvh; overflow-y: auto; }
-  .compact .chip, .compact .trailing :global(button) { min-height: 44px; padding-inline: 9px; font-size: 13px; }
+  .compact .chip, .compact .trailing :global(button) { min-height: 44px; padding-inline: 8px; background: transparent; font-size: 13px; font-weight: 500; }
+  .compact .chip:hover, .compact .trailing :global(button:hover) { background: var(--soft); color: var(--ink); }
   .compact .adds { gap: 6px; }
   .compact .with-trailing { flex-wrap: nowrap; }
   .compact .with-trailing .chip, .compact .trailing, .compact .trailing :global(button) { min-width: 0; }

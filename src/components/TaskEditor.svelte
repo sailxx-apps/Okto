@@ -129,15 +129,12 @@
   {/snippet}
 
   <div class="ed">
-    <div class="title-row">
-      <button type="button" class="check" style:--p={PRIORITY_COLORS[draft.priority]} aria-hidden="true" tabindex="-1"></button>
-      <textarea
-        class="title" rows="1" maxlength="200" placeholder={store.t('title')}
-        bind:value={draft.title} bind:this={titleEl}
-        onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSave(); } }}
-      ></textarea>
-    </div>
-    <textarea class="note" rows="2" maxlength="4000" placeholder={store.t('note')} bind:value={draft.note}></textarea>
+    <textarea
+      class="title" rows="1" maxlength="200" aria-label={store.t('title')} placeholder={store.t('title')}
+      bind:value={draft.title} bind:this={titleEl}
+      onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSave(); } }}
+    ></textarea>
+    <textarea class="note" rows="1" maxlength="4000" aria-label={store.t('note')} placeholder={store.t('note')} bind:value={draft.note}></textarea>
     {#if isCall}
       <label class="field link-field"><span>{store.t('link')}</span>
         <input type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder={store.t('linkPh')} bind:value={linkText} />
@@ -242,7 +239,6 @@
     {/if}
 
     <div class="subs">
-      <span class="label">{store.t('subtasks')}</span>
       {#each draft.subtasks as s, i (s.id)}
         <div class="sub-row">
           <button type="button" class="check sm" aria-pressed={s.done} aria-label={store.t('taskDone')} onclick={() => (s.done = !s.done)}>{#if s.done}<Icon name="check" size={13} />{/if}</button>
@@ -252,17 +248,20 @@
       {/each}
       <div class="sub-row add">
         <span class="plus"><Icon name="plus" size={16} /></span>
-        <input type="text" maxlength="200" placeholder={store.t('addSubtask')} bind:value={newSub}
+        <input type="text" maxlength="200" aria-label={store.t('addSubtask')} placeholder={store.t('addSubtask')} bind:value={newSub}
           onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); addSub(); } }} onblur={addSub} />
       </div>
     </div>
 
-    <Attachments bind:items={draft.attachments} onadd={(id) => added.push(id)} />
+    <Attachments bind:items={draft.attachments} onadd={(id) => added.push(id)} compact />
 
     {#if draft.focusMinutes}
       <p class="focus-total"><Icon name="tomato" size={16} />{store.t('durMin')(draft.focusMinutes)}</p>
     {/if}
 
+  </div>
+
+  {#snippet footer()}
     {#if scopeFor}
       <div class="scope">
         <p>{store.t('scopeTitle')}</p>
@@ -276,37 +275,35 @@
         <button class="solid-btn" type="button" onclick={onSave}>{store.t('save')}</button>
       </div>
     {/if}
-  </div>
+  {/snippet}
 </Sheet>
 
 <style>
-  .ed { display: flex; flex-direction: column; gap: 12px; }
-  .title-row { display: flex; align-items: flex-start; gap: 12px; }
+  .ed { display: flex; flex-direction: column; gap: 8px; }
   .check {
-    flex: 0 0 auto; width: 24px; height: 24px; margin-top: 6px;
+    flex: 0 0 auto; width: 20px; height: 20px;
     display: grid; place-items: center;
-    border: 2px solid var(--p, var(--ink)); border-radius: 7px; color: var(--bg);
+    border: 2px solid var(--muted); border-radius: 6px; color: var(--bg);
   }
-  .check.sm { width: 20px; height: 20px; margin-top: 0; --p: var(--muted); }
-  .check[aria-pressed='true'] { background: var(--p, var(--ink)); }
+  .check[aria-pressed='true'] { background: var(--muted); }
   .check :global(svg) { stroke-width: 3; }
   textarea { width: 100%; border: 0; background: none; resize: none; outline: none; padding: 0; }
   .title { font-family: var(--sans); font-size: 23px; font-weight: 700; letter-spacing: -.02em; line-height: 1.3; field-sizing: content; min-height: 34px; }
-  .note { font-size: 16px; color: var(--muted); field-sizing: content; min-height: 44px; padding-left: 36px; }
+  .note { font-size: 16px; color: var(--muted); field-sizing: content; min-height: 30px; }
   .title::placeholder, .note::placeholder { color: var(--muted); opacity: .7; }
 
-  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 2px 6px; }
   .chip {
     display: inline-flex; align-items: center; gap: 7px;
-    height: 36px; padding: 0 12px; border-radius: 8px;
-    background: var(--soft); color: var(--muted);
-    font-size: 14px; font-weight: 600; white-space: nowrap;
+    min-height: 40px; max-width: 100%; padding: 4px 8px; border-radius: 8px;
+    color: var(--muted); text-align: start; overflow-wrap: anywhere;
+    font-size: 14px; font-weight: 500;
     border: 1.5px solid transparent;
     transition: border-color 150ms ease, color 150ms ease;
   }
-  .chip.set { color: var(--ink); }
+  .chip.set, .chip:hover { background: var(--soft); color: var(--ink); }
   .chip.on { border-color: var(--ink); color: var(--ink); }
-  .chip :global(svg) { stroke-width: 2; }
+  .chip :global(svg), .dot { flex: none; }
   .chip.set[style] :global(svg) { color: var(--p); }
   .dot { width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
   .link-field { margin: 0; }
@@ -317,7 +314,7 @@
   .tc.none::before { content: ''; width: 10px; height: 10px; border-radius: 2px; background: var(--c); }
   .tc.none[aria-pressed='true'] { color: var(--ink); box-shadow: inset 0 0 0 2px var(--ink); }
 
-  .panel { padding: 14px; border-radius: var(--r-well); background: var(--soft); box-shadow: inset 0 1px 2px rgb(0 0 0 / 10%); }
+  .panel { padding: 10px; border-radius: var(--r-well); background: var(--soft); }
   .panel.quick, .quick { display: flex; flex-wrap: wrap; gap: 8px; }
   .panel .quick { margin-bottom: 12px; }
   .panel .tag { background: var(--bg); }
@@ -329,7 +326,6 @@
   .field.inline { margin: 0; flex: 1; min-width: 130px; }
   .field.inline input { background: var(--bg); height: 46px; font-size: 16px; }
 
-  .subs .label { margin-bottom: 4px; }
   .sub-row { display: flex; align-items: center; gap: 12px; min-height: 42px; border-bottom: 1px solid var(--line); }
   .sub-row input { flex: 1; min-width: 0; height: 40px; border: 0; background: none; outline: none; font-size: 16px; }
   .sub-row input.done { color: var(--muted); text-decoration: line-through; }
@@ -340,5 +336,4 @@
   .focus-total { display: flex; align-items: center; gap: 6px; margin: 0; color: var(--muted); font-size: 14px; font-weight: 600; }
   .scope { display: grid; gap: 8px; }
   .scope p { margin: 0 2px 4px; color: var(--muted); font-size: 15px; font-weight: 500; }
-  .row-btns { margin-top: 6px; }
 </style>

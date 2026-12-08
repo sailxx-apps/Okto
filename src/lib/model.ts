@@ -75,7 +75,7 @@ export interface Settings {
   id: 'main';
   lang: Lang; theme: Theme; sound: boolean; vibrate: boolean;
   /** Profile: shown on Home. Empty greeting = greet by time of day. */
-  name: string; greeting: string; onboarded: boolean;
+  name: string; greeting: string; showGreeting: boolean; onboarded: boolean;
   /** GitHub login for the contributions card; empty = not linked. */
   github: string;
   /** LeetCode username for the progress card; empty = not linked. */
@@ -352,7 +352,7 @@ const normPomoCfg = (c: any, def: PomoCfg): PomoCfg => ({
 export function defaultSettings(lang: Lang): Settings {
   return {
     id: 'main', lang, theme: 'system', sound: true, vibrate: true,
-    name: '', greeting: '', onboarded: false, github: '', leetcodeUser: '', budget: 0, waterGoal: 8, sleepGoal: 8, lifeCards: true, scoreCard: true, prodCard: true, goalCard: true, goal: { title: '', due: '', pct: 0 }, focusGoal: 180,
+    name: '', greeting: '', showGreeting: true, onboarded: false, github: '', leetcodeUser: '', budget: 0, waterGoal: 8, sleepGoal: 8, lifeCards: true, scoreCard: true, prodCard: true, goalCard: true, goal: { title: '', due: '', pct: 0 }, focusGoal: 180,
     pomo: { preset: 'classic', custom: { ...POMO.classic }, autoStart: true },
     dashboard: DEFAULT_DASHBOARD.map((b) => ({ ...b })), hiddenLists: [], hiddenSections: [], updatedAt: 0,
   };
@@ -386,6 +386,7 @@ export function normSettings(raw: unknown, lang: Lang): Settings {
     theme: raw.theme in THEMES ? raw.theme : d.theme,
     sound: raw.sound !== false, vibrate: raw.vibrate !== false,
     name: str(raw.name, 40).trim(), greeting: str(raw.greeting, 80).trim(), onboarded: raw.onboarded === true,
+    showGreeting: raw.showGreeting !== false,
     leetcodeUser: /^[\w-]{1,40}$/.test(String(raw.leetcodeUser ?? '')) ? String(raw.leetcodeUser) : '',
     github: /^[a-zd](?:[a-zd]|-(?=[a-zd])){0,38}$/i.test(String(raw.github ?? '')) ? String(raw.github) : '',
     budget: int(raw.budget, 0, 1e9, 0), waterGoal: int(raw.waterGoal, 1, 30, 8), sleepGoal: int(raw.sleepGoal, 1, 16, 8), lifeCards: raw.lifeCards === true, scoreCard: raw.scoreCard === true, prodCard: raw.prodCard === true, goalCard: raw.goalCard === true,

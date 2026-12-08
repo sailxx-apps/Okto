@@ -26,30 +26,28 @@
 <div class="page wide">
   <div class="page-head">
     <h1 class="page-title">{store.t('notes')}</h1>
-    <button type="button" class="add-note" onclick={() => store.openNewNote()}>
+    {#if store.notes.length}
+      <div class="filters">
+        <button type="button" aria-pressed={!pinnedOnly} onclick={() => (pinnedOnly = false)}>{store.t('notesAll')}</button>
+        <button type="button" aria-pressed={pinnedOnly} onclick={() => (pinnedOnly = true)}>{store.t('notesPinned')}</button>
+      </div>
+    {/if}
+    <button type="button" class="add-note" class:long-label={store.lang === 'ru'} aria-label={store.t('newNote')} onclick={() => store.openNewNote()}>
       <Icon name="plus" size={18} /><span>{store.t('newNote')}</span>
     </button>
   </div>
 
   {#if store.notes.length}
-    <div class="tools">
-      <div class="filters">
-        <button type="button" aria-pressed={!pinnedOnly} onclick={() => (pinnedOnly = false)}>{store.t('notesAll')}</button>
-        <button type="button" aria-pressed={pinnedOnly} onclick={() => (pinnedOnly = true)}>{store.t('notesPinned')}</button>
-      </div>
-      <label class="search">
-        <Icon name="search" size={17} />
-        <input type="search" aria-label={store.t('notesSearch')} placeholder={store.t('notesSearch')} maxlength="100" bind:value={query} />
-      </label>
-    </div>
+    <label class="search">
+      <Icon name="search" size={17} />
+      <input type="search" aria-label={store.t('notesSearch')} placeholder={store.t('notesSearch')} maxlength="100" bind:value={query} />
+    </label>
   {/if}
 
   {#if shown.length}
     <ul class="notes">
       {#each shown as n (n.id)}
-        {@const lines = n.body.trim().split('\n')}
-        {@const headline = n.title.trim() || lines[0]}
-        {@const preview = (n.title.trim() ? n.body : lines.slice(1).join(' ')).trim().replace(/\s+/g, ' ')}
+        {@const headline = n.title.trim() || n.body.trim().split('\n', 1)[0]}
         {@const date = new Date(n.updatedAt)}
         {@const photo = n.attachments.find((attachment) => isImage(attachment.type))}
         <li>
@@ -57,7 +55,6 @@
             {#if photo}<span class="thumb"><NoteThumb id={photo.id} name={photo.name} /></span>{/if}
             <span class="txt">
               <span class="nt">{headline || n.attachments[0]?.name || store.t('noteTitlePh')}</span>
-              {#if preview}<span class="nb">{preview}</span>{/if}
             </span>
             <span class="meta">
               {#if n.updatedAt && Number.isFinite(date.getTime())}<time datetime={date.toISOString()}>{stamp(date)}</time>{/if}
@@ -85,25 +82,36 @@
 </div>
 
 <style>
-  .page-head { gap: 12px; flex-wrap: wrap; }
+  .page { container-type: inline-size; }
+  .page-head { align-items: center; gap: 8px; white-space: nowrap; }
   .add-note {
     display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 44px;
     padding: 0 13px; border-radius: var(--r-key); background: var(--primary); color: var(--on-primary);
     font-size: 14px; font-weight: 600; box-shadow: 0 2px 0 var(--key-edge);
   }
   .add-note:active { transform: translateY(1px); }
-  .tools { display: flex; flex-wrap: wrap; gap: 10px; margin: 16px 0 12px; }
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .filters { display: flex; gap: 6px; }
   .filters button {
     min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-key);
     font: 600 12px var(--mono); color: var(--ink);
   }
   .filters button[aria-pressed='true'] { border-color: var(--primary); background: var(--primary); color: var(--on-primary); }
   .search {
-    flex: 1 1 180px; display: flex; align-items: center; gap: 9px; min-height: 44px;
+    display: flex; align-items: center; gap: 9px; min-height: 44px; margin: 12px 0;
     padding: 0 11px; border: 1px solid var(--line); border-radius: var(--r-key); background: var(--soft); color: var(--muted);
   }
   .search:focus-within { border-color: var(--accent); }
+  @container (max-width: 520px) {
+    .add-note.long-label { min-width: 44px; padding-inline: 8px; }
+    .add-note.long-label span { display: none; }
+  }
+  @container (max-width: 360px) {
+    .page-head { gap: 6px; }
+    .page-title { font-size: clamp(20px, 7cqw, 26px); }
+    .filters { gap: 4px; }
+    .filters button { padding-inline: 7px; }
+    .add-note { gap: 4px; padding-inline: 8px; font-size: 13px; }
+  }
   .search input {
     flex: 1; min-width: 0; min-height: 42px; border: 0; padding: 0; background: none; outline: none;
     font: inherit; font-size: 16px; color: var(--ink);
@@ -117,10 +125,8 @@
   }
   .note:hover { border-color: color-mix(in srgb, var(--c, var(--ink)) 50%, var(--line)); }
   .thumb { flex: 0 0 44px; height: 44px; overflow: hidden; border-radius: 7px; }
-  .txt { flex: 1; display: grid; gap: 3px; min-width: 0; }
-  .nt, .nb { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-  .nt { font-size: 16px; font-weight: 700; line-height: 1.25; }
-  .nb { color: var(--muted); font-size: 14px; line-height: 1.35; }
+  .txt { flex: 1; display: grid; min-width: 0; }
+  .nt { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: 16px; font-weight: 700; line-height: 1.25; }
   .meta { display: grid; justify-items: end; gap: 5px; color: var(--muted); font: 500 11px var(--mono); white-space: nowrap; }
   .marks, .attachment { display: inline-flex; align-items: center; gap: 5px; }
   .pin { display: inline-flex; color: var(--ink); }

@@ -72,9 +72,21 @@
   let foldDrag = $state(false);
   const foldable = $derived(view === 'month' && !desktop);
   const folded = $derived(foldable && store.device.calFolded);
+  let dayListEl = $state<HTMLDivElement>();
+
+  $effect(() => {
+    // Reset the list when either the selected day or the month layout changes.
+    if (dayListEl && cursor && foldable) {
+      dayListEl.scrollTop = 0;
+    }
+  });
+
   function setFolded(v: boolean) {
     fold = v ? 1 : 0;
-    if (v !== store.device.calFolded) store.setDevice({ calFolded: v });
+    if (v !== store.device.calFolded) {
+      store.setDevice({ calFolded: v });
+      if (dayListEl) dayListEl.scrollTop = 0;
+    }
   }
 
   // Vertical drag on the grid or its handle follows the finger, then snaps.
@@ -177,7 +189,7 @@
           </span>
         {/if}
         <button type="button" class="icon-btn" aria-pressed={expanded} aria-label={store.t(expanded ? 'collapse' : 'expand')} title={store.t(expanded ? 'collapse' : 'expand')} onclick={toggleExpanded}><Icon name={expanded ? 'shrink' : 'expand'} size={20} /></button>
-        <button type="button" class="text-btn" onclick={goToday}>{store.t('today')}</button>
+        <button type="button" class="icon-btn" aria-label={store.t('today')} title={store.t('today')} onclick={goToday}><Icon name="calendar" /></button>
         <button type="button" class="icon-btn" aria-label={store.t('prev')} onclick={() => step(-1)}><Icon name="left" /></button>
         <button type="button" class="icon-btn" aria-label={store.t('nextP')} onclick={() => step(1)}><Icon name="right" /></button>
       </div>
@@ -200,18 +212,19 @@
           <MonthGrid month={cursor} tasks={visible} selected={cursor} compact={false} onpick={pickMonthDay} />
         {/if}
         {#if !desktop}
-          <div class="day-list" role="group" aria-label={fmtLongDay(store.lang, cursor)} ontouchstart={lStart} ontouchmove={lMove}>
-            <h2 class="label">{fmtLongDay(store.lang, cursor)}</h2>
-            {#if dayList.length}
-              <div class="day-rows">
-                {#each dayList as i (i.task.id + i.date)}
-                  <TaskRow task={i.task} date={i.date} />
-                {/each}
-              </div>
-            {:else}
-              <button type="button" class="empty-add" onclick={() => store.openNewTask({ date: cursor })}>+ {store.t('newTask')}</button>
-            {/if}
-          </div>
+          <section class="day-panel" aria-label={fmtLongDay(store.lang, cursor)}>
+            <div class="day-list" bind:this={dayListEl} ontouchstart={lStart} ontouchmove={lMove} role="presentation">
+              {#if dayList.length}
+                <div class="day-rows">
+                  {#each dayList as i (i.task.id + i.date)}
+                    <TaskRow task={i.task} date={i.date} compact />
+                  {/each}
+                </div>
+              {:else}
+                <button type="button" class="empty-add" onclick={() => store.openNewTask({ date: cursor })}>+ {store.t('newTask')}</button>
+              {/if}
+            </div>
+          </section>
         {/if}
       {:else}
         {#if view === 'day' && !desktop}
@@ -237,34 +250,35 @@
 
 <style>
   .cal { padding-bottom: 0; }
-  .cal-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; }
+  .cal-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; flex: 1; container-type: inline-size; }
   .cal:not(.desktop) .cal-main { flex: none; height: calc(100svh - var(--chrome)); }
   .cal.desktop { flex-direction: row; gap: 28px; height: 100svh; padding-top: 24px; }
   .cal.desktop .cal-main { height: calc(100svh - 24px); padding-bottom: 16px; }
   .cal-side { width: 240px; flex: 0 0 auto; display: flex; flex-direction: column; gap: 24px; padding-top: 6px; }
-  .cal-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; }
-  .cal-head .page-title { font-size: clamp(26px, 7vw, 40px); white-space: nowrap; }
+  .cal-head { display: flex; align-items: center; gap: 20px; margin-top: 6px; }
+  .cal-head .page-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-size: 40px; white-space: nowrap; }
   .page-title span { color: var(--muted); }
-  .nav { display: flex; align-items: center; }
-  .zoom { display: inline-flex; margin-right: 4px; padding-right: 4px; border-right: 1px solid var(--line); }
+  .nav { display: flex; flex: none; align-items: center; white-space: nowrap; }
+  .zoom { display: inline-flex; }
   .nav .icon-btn:disabled { opacity: .35; cursor: default; background: none; }
   .nav .icon-btn[aria-pressed='true'] { background: var(--soft); }
   .cal.desktop.expanded { padding-top: 16px; }
   .cal.desktop.expanded .cal-main { height: calc(100svh - 16px); }
-  @media (max-width: 420px) { .cal-head .page-title span { display: none; } }
-  /* Телефон: месяц и все кнопки в одну строку не помещаются (~415 px) — кнопки уходят
-     на вторую строку справа, иначе шапка выталкивала страницу вбок вместе с панелью и «+». */
-  @media (max-width: 480px) {
-    .cal-head { flex-wrap: wrap; row-gap: 2px; }
-    .nav { margin-left: auto; }
-    .nav .icon-btn { width: 38px; }
+  @container (max-width: 580px) {
+    .cal-head .page-title span { display: none; }
+  }
+  @container (max-width: 480px) {
+    .cal-head { justify-content: space-between; gap: 6px; }
+    .cal-head .page-title { font-size: clamp(17px, 6.2cqw, 28px); }
+    .nav .icon-btn { width: clamp(26px, 7.8cqw, 38px); }
   }
   .views { margin: 10px 0 8px; }
   @media (min-width: 900px) { .views { margin: 12px 0 10px; } }
   .views { grid-template-columns: repeat(3, 1fr); }
   .cal-body { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 
-  .day-list { margin-top: 6px; overflow-y: auto; flex: 1 1 auto; min-height: 0; padding-bottom: 80px; overscroll-behavior: contain; }
+  .day-panel { display: flex; flex-direction: column; flex: 1; min-height: 0; margin-top: 6px; }
+  .day-list { flex: 1; min-height: 0; margin-inline: -4px; overflow-y: auto; overflow-anchor: none; padding-bottom: 80px; overscroll-behavior: contain; }
 
   .fold { flex: none; touch-action: none; user-select: none; -webkit-user-select: none; }
   /* Handle: a pill that bends into a chevron pointing where the month will go. */
@@ -277,7 +291,6 @@
   .grip i::before { left: 0; transform-origin: right center; transform: rotate(calc(-16deg + 32deg * var(--fold))); }
   .grip i::after { right: 0; transform-origin: left center; transform: rotate(calc(16deg - 32deg * var(--fold))); }
   .grip:hover i::before, .grip:hover i::after, .grip:focus-visible i::before, .grip:focus-visible i::after { background: var(--muted); }
-  .day-list .label { margin: 0 0 2px 2px; }
   .day-rows { display: grid; gap: 6px; }
   .empty-add { padding: 14px 2px; color: var(--muted); font-size: 15px; font-weight: 600; }
 
