@@ -36,6 +36,9 @@ import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import kotlinx.coroutines.tasks.await
 import com.sailxx.okto.data.signInWithGoogle
 import com.sailxx.okto.data.signOut
 import com.sailxx.okto.notify.PlannerNotifications
@@ -253,6 +256,17 @@ class PlannerActivity : ComponentActivity() {
                 catch (_: GetCredentialCancellationException) { reply.send(null) }
                 catch (e: CancellationException) { throw e }
                 catch (_: Exception) { reply.fail() }
+            }
+            "signInEmail" -> lifecycleScope.launch {
+                val auth = Firebase.auth
+                try {
+                    val uid = msg.getString("uid")
+                    if (auth.currentUser?.uid != uid) auth.signOut()
+                    val user = auth.signInWithEmailAndPassword(msg.getString("email"), msg.getString("password")).await().user
+                    if (user?.uid == uid) reply.send(true)
+                    else { auth.signOut(); reply.fail() }
+                } catch (e: CancellationException) { throw e }
+                  catch (_: Exception) { reply.fail() }
             }
             "signOut" -> { signOut(); reply.send(null) }
             "notify" -> PlannerNotifications.show(this, msg)

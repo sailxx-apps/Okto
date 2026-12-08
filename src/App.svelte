@@ -3,6 +3,8 @@
   import Nav from './components/Nav.svelte';
   import Toast from './components/Toast.svelte';
   import Settings from './components/Settings.svelte';
+  import Account from './components/Account.svelte';
+  import Sheet from './components/Sheet.svelte';
   import TaskEditor from './components/TaskEditor.svelte';
   import ProfileSheet from './components/ProfileSheet.svelte';
   import Home from './screens/Home.svelte';
@@ -38,6 +40,13 @@
   let trayBrowser = $state(trayBrowserConnection(location.hash));
   let settingsOpen = $state(false);
   let welcome = $state(false);
+  let firstAccount = $state(false);
+  let firstAccountSeen = false;
+
+  function closeFirstAccount() {
+    firstAccount = false;
+    if (!store.data.settings.onboarded) welcome = true;
+  }
   let systemDark = $state(matchMedia('(prefers-color-scheme: dark)').matches);
   let hidden = $state(document.hidden);
   // Phone header (logo, settings) shows only at the very top of the page.
@@ -85,6 +94,18 @@
   });
   $effect(() => {
     if (welcome && store.data.settings.onboarded) welcome = false;
+  });
+
+  $effect(() => {
+    if (welcome && sync.authReady && sync.state === 'signed-out' && !firstAccountSeen) {
+      firstAccountSeen = true;
+      try {
+        if (localStorage.getItem('okto-account-welcome')) return;
+        localStorage.setItem('okto-account-welcome', '1');
+      } catch { /* The in-memory flag still prevents repeated prompts. */ }
+      welcome = false;
+      firstAccount = true;
+    }
   });
 
   onMount(() => {
@@ -136,7 +157,9 @@
     boot.start();
     const gc = setTimeout(() => gcFiles(store.attachedFiles()), 15_000);
     // First launch: ask for a name once the power-on animation has played.
-    if (!tray && !connectingTray && !store.data.settings.onboarded) setTimeout(() => { welcome = !connectingTray && !store.data.settings.onboarded; }, 1300);
+    const welcomeTimer = setTimeout(() => {
+      if (!tray && !connectingTray && !store.data.settings.onboarded) welcome = true;
+    }, 1300);
     // Keyboard: 1–5 switch the visible sections in menu order, N adds a task.
     const onKey = (e: KeyboardEvent) => {
       if (tray || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
@@ -152,6 +175,7 @@
       stopSwipe();
       clearInterval(timer);
       clearTimeout(gc);
+      clearTimeout(welcomeTimer);
       mq.removeEventListener('change', onScheme);
       document.removeEventListener('visibilitychange', onVisible);
       document.removeEventListener('keydown', onKey);
@@ -183,6 +207,14 @@
 {#if store.editor}<TaskEditor />{/if}
 {#if store.noteEditor}<NoteEditor />{/if}
 {#if settingsOpen}<Settings onclose={() => (settingsOpen = false)} />{/if}
+{#if firstAccount}
+  <Sheet title={store.t('account')} onclose={closeFirstAccount}>
+    <Account firstLaunch />
+    <button class="text-btn" type="button" onclick={closeFirstAccount}>
+      {sync.user ? (store.lang === 'ru' ? 'Продолжить' : 'Continue') : (store.lang === 'ru' ? 'Продолжить без аккаунта' : 'Continue without an account')}
+    </button>
+  </Sheet>
+{/if}
 {#if welcome}<ProfileSheet welcome onclose={() => (welcome = false)} />{/if}
 {#if connectingTray}
   <TrayConnect href={trayConnectUrl} browser={trayBrowser} onclose={() => {

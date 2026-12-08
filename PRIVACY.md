@@ -6,7 +6,7 @@
 
 **Что хранится.** Задачи, привычки, заметки, события, здоровье, финансы, настройки и вложения. Всё это лежит на вашем устройстве (локальное хранилище браузера и приложения).
 
-**Вход и синхронизация.** Если вы входите через Google, данные синхронизируются между устройствами в Google Firebase (Authentication и Cloud Firestore, путь `users/{ваш uid}`). Правила доступа разрешают читать и писать эти данные только вам. Без входа ничего не уходит с устройства.
+**Вход и синхронизация.** При создании аккаунта Firebase Authentication обрабатывает ваш email и пароль для входа, подтверждения адреса и восстановления доступа. Приложение Okto не сохраняет пароль. Для переноса существующего аккаунта доступен прежний вход через Google. После входа данные синхронизируются между устройствами в Google Firebase (Authentication и Cloud Firestore, путь `users/{ваш uid}`). Правила доступа разрешают читать и писать эти данные только вам. Без входа ничего не уходит с устройства.
 
 **Внешние запросы.** Если вы указали имя пользователя GitHub или LeetCode, Okto запрашивает публичную статистику у github-contributions-api.jogruber.de и leetcode-api-faisalshohag.vercel.app; туда уходит только это имя.
 
@@ -24,7 +24,7 @@
 
 **What is stored.** Tasks, habits, notes, events, health, finance, settings and attachments. They stay on your device (browser/app local storage).
 
-**Sign-in and sync.** If you sign in with Google, your data is synced between devices through Google Firebase (Authentication and Cloud Firestore, path `users/{your uid}`). Access rules let only you read and write it. Without signing in, nothing leaves your device.
+**Sign-in and sync.** When you create an account, Firebase Authentication processes your email and password for sign-in, email verification, and password recovery. The Okto app does not store your password. Existing users can use Google sign-in to migrate their account. After sign-in your data is synced between devices through Google Firebase (Authentication and Cloud Firestore, path `users/{your uid}`). Access rules let only you read and write it. Without signing in, nothing leaves your device.
 
 **External requests.** If you enter a GitHub or LeetCode username, Okto fetches public stats from github-contributions-api.jogruber.de and leetcode-api-faisalshohag.vercel.app; only that username is sent.
 

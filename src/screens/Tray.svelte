@@ -1,12 +1,14 @@
 <script lang="ts">
   import Icon from '../components/Icon.svelte';
+  import Account from '../components/Account.svelte';
+  import Sheet from '../components/Sheet.svelte';
   import { store } from '../lib/store.svelte';
   import { sync } from '../lib/sync.svelte';
   import { instancesInRange, isDoneOn } from '../lib/recurrence';
   import { overdue } from '../lib/stats';
   import { newTask, PRIORITY_COLORS, type Task } from '../lib/model';
   import { localDateTimeValue, scheduledTrayReminders, trayReminderBridge } from '../lib/trayReminders';
-  const nativeTray = Boolean(trayReminderBridge());
+  let accountOpen = $state(false);
 
   let title = $state('');
   let opened = $state<string | null>(null);
@@ -103,12 +105,8 @@
       {#if addingDetails}{@render fields(next)}{/if}
     </form>
 
-    {#if sync.authReady && !sync.user && sync.state !== 'off'}
-      {#if nativeTray}
-        <a class="t-signin" href={location.href} target="_blank" rel="noopener noreferrer">{store.t('signInBrowser')}</a>
-      {:else}
-        <button type="button" class="t-signin" disabled={sync.signingIn} onclick={() => sync.signIn()}>{sync.signingIn ? store.t('signingIn') : store.t('signIn')}</button>
-      {/if}
+    {#if sync.authReady && sync.state !== 'off'}
+      <button type="button" class="t-account" onclick={() => (accountOpen = true)}>{store.t('account')}</button>
     {/if}
 
     {#if !items.length && !upcoming.length}<p class="t-empty">{store.t('emptyToday')}</p>{/if}
@@ -155,6 +153,10 @@
   </div>
 </div>
 
+{#if accountOpen}
+  <Sheet title={store.t('account')} onclose={() => (accountOpen = false)}><Account trayMigration={Boolean(trayReminderBridge())} /></Sheet>
+{/if}
+
 <style>
   :global(html), :global(body) { min-width: 0; background: transparent !important; }
   .tray {
@@ -189,9 +191,7 @@
   .t-action { justify-self: start; min-height: 28px; padding: 0 8px; margin-top: 4px; border-radius: 7px; background: var(--well); font-size: 13px; }
   .t-upcoming { margin: 12px var(--gutter) 0; color: var(--muted); font-size: 13px; font-weight: 600; }
 
-  .t-signin { display: grid; place-items: center; width: calc(100% - 2 * var(--gutter)); margin: 4px var(--gutter) 0; height: 36px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--well-edge); font-size: 14px; font-weight: 600; color: inherit; text-decoration: none; }
-  .t-signin:global([hidden]) { display: none; }
-  .t-list :global(a:has(+ .t-signin)) { display: block; width: fit-content; margin: 0 auto; }
+  .t-account { display: grid; place-items: center; width: calc(100% - 2 * var(--gutter)); margin: 4px var(--gutter) 0; height: 36px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--well-edge); font-size: 14px; font-weight: 600; color: inherit; text-decoration: none; }
 
   .t-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 12px; scrollbar-width: none; }
   .t-row { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 11px var(--gutter); }

@@ -1,4 +1,5 @@
 // Optional cloud sync through Firebase (free Spark plan). Without VITE_FIREBASE_* the app stays local-only.
+import type { User } from 'firebase/auth';
 import { initialMerge } from './merge';
 import type { Collection } from './model';
 import { store } from './store.svelte';
@@ -20,7 +21,7 @@ const clean = <T>(v: T): T => JSON.parse(JSON.stringify(v));
 
 class Sync {
   state = $state<SyncState>(syncEnabled ? 'signed-out' : 'off');
-  user = $state<{ name: string; email: string } | null>(null);
+  user = $state<{ name: string; email: string; verified: boolean; hasPassword: boolean } | null>(null);
   authReady = $state(!syncEnabled);
   signingIn = $state(false);
   private fb: any = null;
@@ -43,8 +44,8 @@ class Sync {
         ? auth.initializeAuth(app, { persistence: [auth.indexedDBLocalPersistence, auth.browserLocalPersistence] })
         : auth.getAuth(app);
       this.fb = { auth: authInstance, authMod: auth, db, fs };
-      auth.onAuthStateChanged(this.fb.auth, (u: any) => {
-        if (u) { this.user = { name: u.displayName || '', email: u.email || '' }; this.connect(u.uid); }
+      auth.onAuthStateChanged(this.fb.auth, (u: User | null) => {
+        if (u) { this.showUser(u); void this.connect(u.uid); }
         else { this.user = null; this.disconnect(); this.state = 'signed-out'; }
         this.authReady = true;
       });
@@ -55,6 +56,60 @@ class Sync {
       this.state = 'error';
       this.authReady = true;
     }
+  }
+
+  private showUser(user: User) {
+    this.user = {
+      name: user.displayName ?? '', email: user.email ?? '', verified: user.emailVerified,
+      hasPassword: user.providerData.some(({ providerId }) => providerId === 'password'),
+    };
+  }
+
+  async emailAuth(mode: 'login' | 'register' | 'link', email: string, password: string) {
+    await this.start();
+    if (!this.fb) throw new Error('Firebase is unavailable');
+    const { auth, authMod } = this.fb;
+    await auth.authStateReady();
+    let user: User;
+    if (mode === 'link') {
+      user = auth.currentUser;
+      if (!user?.email || !user.emailVerified) throw new Error('A verified account is required');
+      const credential = authMod.EmailAuthProvider.credential(user.email, password);
+      user = (await authMod.linkWithCredential(user, credential)).user;
+    } else {
+      if (auth.currentUser) throw new Error('Already signed in');
+      const result = mode === 'register'
+        ? await authMod.createUserWithEmailAndPassword(auth, email, password)
+        : await authMod.signInWithEmailAndPassword(auth, email, password);
+      user = result.user;
+    }
+    this.showUser(user);
+    const [widget, verification] = await Promise.allSettled([
+      isBundledAndroid ? androidCall({ type: 'signInEmail', email: user.email, password, uid: user.uid }) : Promise.resolve(),
+      mode === 'register' ? this.verifyEmail('send') : Promise.resolve(),
+    ]);
+    return { widgetReady: widget.status === 'fulfilled', verificationSent: verification.status === 'fulfilled' };
+  }
+
+  async resetPassword(email: string) {
+    await this.start();
+    if (!this.fb) throw new Error('Firebase is unavailable');
+    const { auth, authMod } = this.fb;
+    auth.languageCode = store.lang;
+    try { await authMod.sendPasswordResetEmail(auth, email); }
+    catch (error) {
+      if ((error as { code?: string }).code !== 'auth/user-not-found') throw error;
+    }
+  }
+
+  async verifyEmail(action: 'send' | 'refresh') {
+    const user: User | undefined = this.fb?.auth.currentUser;
+    if (!user) throw new Error('Sign-in is required');
+    const { auth, authMod } = this.fb;
+    auth.languageCode = store.lang;
+    if (action === 'send') await authMod.sendEmailVerification(user);
+    else { await user.reload(); this.showUser(user); }
+    return user.emailVerified;
   }
 
   async signIn() {
