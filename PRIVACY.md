@@ -1,39 +1,6 @@
-# Политика конфиденциальности Okto / Privacy Policy
+# Политика конфиденциальности Okto / Okto Privacy Policy
 
-Действует с 25.10.2026. Okto — веб-приложение и Android-приложение (com.sailxx.okto) с виджетом. Разработчик: sailxx (https://github.com/sailxx).
+Актуальная политика на сайте Okto / Current policy on the Okto website:
 
-## Русский
-
-**Что хранится.** Задачи, привычки, заметки, события, здоровье, финансы, настройки и вложения. Всё это лежит на вашем устройстве (локальное хранилище браузера и приложения).
-
-**Вход и синхронизация.** При создании аккаунта Firebase Authentication обрабатывает ваш email и пароль для входа, подтверждения адреса и восстановления доступа. Приложение Okto не сохраняет пароль. Для переноса существующего аккаунта доступен прежний вход через Google. После входа данные синхронизируются между устройствами в Google Firebase (Authentication и Cloud Firestore, путь `users/{ваш uid}`). Правила доступа разрешают читать и писать эти данные только вам. Без входа ничего не уходит с устройства.
-
-**Внешние запросы.** Если вы указали имя пользователя GitHub или LeetCode, Okto запрашивает публичную статистику у github-contributions-api.jogruber.de и leetcode-api-faisalshohag.vercel.app; туда уходит только это имя.
-
-**Разрешения Android.** Интернет (синхронизация), уведомления, точные будильники и автозапуск после перезагрузки (напоминания).
-
-**Чего нет.** Рекламы, аналитики, трекеров и продажи данных. Разработчик не читает ваши записи.
-
-**Удаление.** Удалите данные в приложении или откройте Issue в репозитории — данные аккаунта в Firestore будут удалены. Удаление приложения стирает локальные данные.
-
-**Дети.** Okto не предназначено для детей до 13 лет.
-
-**Изменения.** Новая версия политики публикуется в этом файле: https://github.com/sailxx/Okto/blob/main/PRIVACY.md
-
-## English
-
-**What is stored.** Tasks, habits, notes, events, health, finance, settings and attachments. They stay on your device (browser/app local storage).
-
-**Sign-in and sync.** When you create an account, Firebase Authentication processes your email and password for sign-in, email verification, and password recovery. The Okto app does not store your password. Existing users can use Google sign-in to migrate their account. After sign-in your data is synced between devices through Google Firebase (Authentication and Cloud Firestore, path `users/{your uid}`). Access rules let only you read and write it. Without signing in, nothing leaves your device.
-
-**External requests.** If you enter a GitHub or LeetCode username, Okto fetches public stats from github-contributions-api.jogruber.de and leetcode-api-faisalshohag.vercel.app; only that username is sent.
-
-**Android permissions.** Internet (sync), notifications, exact alarms and boot start (reminders).
-
-**What we don't do.** No ads, analytics, trackers or selling data. The developer does not read your entries.
-
-**Deletion.** Delete data in the app or open an Issue in the repository to have your Firestore account data removed. Uninstalling removes local data.
-
-**Children.** Okto is not intended for children under 13.
-
-**Changes.** Updates are published in this file.
+- [Русский](https://sailxx-apps.github.io/Okto/privacy.html#ru)
+- [English](https://sailxx-apps.github.io/Okto/privacy.html#en)

@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { MIN_PASSWORD_LENGTH, newPasswordIssue } from '../lib/passwordPolicy';
+  import { isBundledAndroid } from '../lib/android';
   import { store } from '../lib/store.svelte';
   import { sync } from '../lib/sync.svelte';
 
@@ -9,15 +11,20 @@
   let email = $state('');
   let password = $state('');
   let busy = $state(false);
+  let showPassword = $state(false);
   let message = $state('');
   const ru = $derived(store.lang === 'ru');
   let changedMode = $state(false);
   const formMode = $derived(firstLaunch && !changedMode ? 'register' : mode);
+  const choosingPassword = $derived(formMode === 'register' || formMode === 'link');
+  const privacyPage = isBundledAndroid ? 'https://sailxx-apps.github.io/Okto/privacy.html' : './privacy.html';
+  const keyboardIssue = $derived(choosingPassword && newPasswordIssue(password) === 'keyboard');
 
   function switchTo(next: Mode) {
     mode = next;
     changedMode = true;
     password = '';
+    showPassword = false;
     message = '';
   }
 
@@ -27,6 +34,11 @@
     busy = true;
     message = '';
     const action = formMode;
+    if (choosingPassword && newPasswordIssue(password)) {
+      message = ru ? 'Проверьте длину и раскладку нового пароля.' : 'Check the length and keyboard layout of your new password.';
+      busy = false;
+      return;
+    }
     try {
       if (action === 'reset') {
         await sync.resetPassword(email.trim());
@@ -49,6 +61,16 @@
         message = ru ? 'Не удалось выполнить запрос. Попробуйте ещё раз.' : 'Could not complete the request. Try again.';
       }
     } finally { busy = false; }
+  }
+
+  async function resetSignedInPassword() {
+    if (busy || !sync.user?.email) return;
+    busy = true;
+    try {
+      await sync.resetPassword(sync.user.email);
+      message = ru ? 'Письмо для сброса пароля отправлено на email аккаунта.' : 'A reset email was sent to your account address.';
+    } catch { message = ru ? 'Не удалось отправить письмо. Попробуйте чуть позже.' : 'Could not send the reset email. Try again shortly.'; }
+    finally { busy = false; }
   }
 
   async function verify(action: 'send' | 'refresh') {
@@ -82,6 +104,9 @@
       </div>
       <button class="text-btn" type="button" disabled={busy} onclick={() => { switchTo('login'); void sync.signOut(); }}>{store.t('signOut')}</button>
     </div>
+    {#if sync.user.hasPassword}
+      <button class="text-btn" type="button" disabled={busy} onclick={resetSignedInPassword}>{ru ? 'Сбросить пароль' : 'Reset password'}</button>
+    {/if}
     {#if !sync.user.hasPassword && sync.user.verified}
       <button class="line-btn" type="button" disabled={busy} onclick={() => switchTo('link')}>{ru ? 'Добавить пароль к аккаунту' : 'Add a password to this account'}</button>
     {/if}
@@ -100,9 +125,20 @@
         {:else}<input type="email" autocomplete="username" required bind:value={email} />{/if}
       </label>
       {#if formMode !== 'reset'}
-        <label class="field">{ru ? 'Пароль' : 'Password'}<input type="password" autocomplete={formMode === 'login' ? 'current-password' : 'new-password'} minlength={formMode === 'login' ? undefined : 8} required bind:value={password} /></label>
+        <label class="field">{ru ? 'Пароль' : 'Password'}
+          <input type={showPassword ? 'text' : 'password'} autocomplete={formMode === 'login' ? 'current-password' : 'new-password'}
+            autocapitalize="none" spellcheck="false" minlength={choosingPassword ? MIN_PASSWORD_LENGTH : undefined}
+            aria-invalid={keyboardIssue ? 'true' : undefined} required bind:value={password} />
+        </label>
+        <button class="text-btn reveal" type="button" aria-pressed={showPassword} onclick={() => (showPassword = !showPassword)}>
+          {showPassword ? (ru ? 'Скрыть пароль' : 'Hide password') : (ru ? 'Показать пароль' : 'Show password')}
+        </button>
+        {#if choosingPassword}
+          <p class="password-hint">{ru ? 'Минимум 15 символов. Используйте английскую раскладку. Можно использовать пробелы, цифры и знаки.' : 'Use at least 15 characters on an English keyboard layout. Spaces, numbers, and symbols are allowed.'}</p>
+          {#if keyboardIssue}<p class="password-hint" role="status">{ru ? 'Проверьте раскладку: в новом пароле есть символы вне английской клавиатуры.' : 'Check your layout: the new password contains characters outside the English keyboard.'}</p>{/if}
+        {/if}
       {/if}
-      <button class="solid-btn" type="submit" disabled={busy || sync.signingIn}>
+      <button class="solid-btn" type="submit" disabled={busy || sync.signingIn || keyboardIssue}>
         {busy ? (ru ? 'Подождите…' : 'Please wait…') : formMode === 'reset' ? (ru ? 'Отправить письмо' : 'Send reset email') : formMode === 'link' ? (ru ? 'Сохранить пароль' : 'Save password') : formMode === 'register' ? (ru ? 'Создать аккаунт' : 'Create account') : (ru ? 'Войти' : 'Sign in')}
       </button>
     </form>
@@ -129,7 +165,7 @@
     <p class="sub">{status}</p>
   {/if}
   {#if message}<p role="status">{message}</p>{/if}
-  <a class="privacy" href="https://github.com/sailxx-apps/Okto/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">{ru ? 'Политика конфиденциальности' : 'Privacy policy'}</a>
+  <a class="privacy" href={privacyPage + (ru ? '#ru' : '#en')} target="_blank" rel="noopener noreferrer">{ru ? 'Политика конфиденциальности' : 'Privacy policy'}</a>
 </div>
 
 <style>
@@ -141,6 +177,8 @@
   .state[data-state='error'] { color: var(--red); }
   form, label { display: grid; gap: 6px; }
   form { gap: 12px; }
+  .reveal { justify-self: start; }
+  .password-hint { margin: 0; color: var(--muted); font-size: 13px; }
   .field { display: grid; margin: 0; }
   .tray-migration { display: inline-flex; align-items: center; }
   .actions { display: flex; flex-wrap: wrap; gap: 4px 12px; margin: 8px 0; }
