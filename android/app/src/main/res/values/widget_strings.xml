@@ -18,7 +18,7 @@
     <string name="sign_in">Sign in</string>
     <string name="sign_in_hint">Sign in to see your tasks</string>
     <string name="sign_in_google">Sign in with Google</string>
-    <string name="sign_in_explain">Use the same Google account as in Okto — the widget will show the same tasks.</string>
+    <string name="sign_in_explain">Open Okto and sign in under Settings → Account to sync the widget.</string>
     <string name="not_signed_in">Not signed in</string>
     <string name="pin_widget">Add widget to home screen</string>
     <string name="sync_now">Sync now</string>

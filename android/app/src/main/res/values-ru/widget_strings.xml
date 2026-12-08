@@ -18,7 +18,7 @@
     <string name="sign_in">Войти</string>
     <string name="sign_in_hint">Войдите, чтобы видеть задачи</string>
     <string name="sign_in_google">Войти через Google</string>
-    <string name="sign_in_explain">Используйте тот же Google-аккаунт, что и в Okto, — виджет покажет те же задачи.</string>
+    <string name="sign_in_explain">Откройте Okto и войдите в разделе «Настройки → Аккаунт», чтобы синхронизировать виджет.</string>
     <string name="not_signed_in">Вход не выполнен</string>
     <string name="pin_widget">Добавить виджет на экран</string>
     <string name="sync_now">Синхронизировать</string>

@@ -31,6 +31,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,7 +68,6 @@ import com.sailxx.okto.data.OktoRepository
 import com.sailxx.okto.data.WidgetItem
 import com.sailxx.okto.data.WidgetText
 import com.sailxx.okto.data.WidgetTextStore
-import com.sailxx.okto.data.signInWithGoogle
 import com.sailxx.okto.data.signOut
 import com.sailxx.okto.widget.oktoIntent
 import com.sailxx.okto.widget.updateOktoWidgets
@@ -99,6 +99,11 @@ private fun MainScreen(activity: ComponentActivity) {
     suspend fun sync() {
         OktoRepository.refresh(ctx)
         updateOktoWidgets(ctx)
+    }
+    DisposableEffect(Unit) {
+        val listener = com.google.firebase.auth.FirebaseAuth.AuthStateListener { signedIn = it.currentUser != null }
+        Firebase.auth.addAuthStateListener(listener)
+        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
     LaunchedEffect(signedIn) { sync() }
 
@@ -139,13 +144,8 @@ private fun MainScreen(activity: ComponentActivity) {
 
         Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
             if (!signedIn) {
-                OktoKeyWide(ctx.getString(R.string.sign_in_google), p, primary = true, enabled = !busy) {
-                    scope.launch {
-                        busy = true
-                        error = runCatching { signInWithGoogle(activity) }.exceptionOrNull()?.localizedMessage
-                        signedIn = Firebase.auth.currentUser != null
-                        busy = false
-                    }
+                OktoKeyWide(ctx.getString(R.string.open_okto), p, primary = true) {
+                    ctx.startActivity(oktoIntent(ctx))
                 }
                 BasicText(ctx.getString(R.string.sign_in_explain), style = TextStyle(color = p.muted, fontSize = 13.sp))
             } else {
