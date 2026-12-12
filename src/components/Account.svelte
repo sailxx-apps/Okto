@@ -165,7 +165,7 @@
     <p class="sub">{status}</p>
   {/if}
   {#if message}<p role="status">{message}</p>{/if}
-  <a class="privacy" href={privacyPage + (ru ? '#ru' : '#en')} target="_blank" rel="noopener noreferrer">{ru ? 'Политика конфиденциальности' : 'Privacy policy'}</a>
+  <a class="privacy" href={privacyPage + (ru ? '#ru' : '#en')} target={isBundledAndroid ? '_self' : '_blank'} rel="noopener noreferrer">{ru ? 'Политика конфиденциальности' : 'Privacy policy'}</a>
 </div>
 
 <style>
