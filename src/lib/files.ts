@@ -43,6 +43,26 @@ export async function getFile(id: string): Promise<Blob | null> {
   catch { return null; }
 }
 
+/** Snapshot all local attachment records; errors must abort backup, never look like an empty store. */
+export async function allFiles(): Promise<{ id: string; blob: Blob; addedAt: number }[]> {
+  const d = await db();
+  return new Promise((resolve, reject) => {
+    const tx = d.transaction(STORE, 'readonly');
+    const files: { id: string; blob: Blob; addedAt: number }[] = [];
+    const req = tx.objectStore(STORE).openCursor();
+    req.onsuccess = () => {
+      const cursor = req.result;
+      if (!cursor) return;
+      const rec = cursor.value as Rec;
+      if (typeof cursor.key !== 'string' || !(rec?.blob instanceof Blob)) { tx.abort(); return; }
+      files.push({ id: cursor.key, blob: rec.blob, addedAt: rec.addedAt });
+      cursor.continue();
+    };
+    tx.oncomplete = () => resolve(files);
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('Cannot read attachments'));
+  });
+}
+
 export async function deleteFiles(ids: string[]) {
   if (!ids.length) return;
   await run('readwrite', (s) => { ids.forEach((id) => s.delete(id)); }).catch(() => {});

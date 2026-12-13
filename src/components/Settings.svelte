@@ -12,9 +12,22 @@
   import { cleanLeetUser } from '../lib/leetstats';
   import { sync } from '../lib/sync.svelte';
   import { buzz, chime, notifyGranted, requestNotify, systemNotify, unlockAudio, vibrationSupported } from '../lib/alerts';
+  import { saveDeviceBackup } from '../lib/backup';
+  import { isBundledAndroid } from '../lib/android';
 
   let { onclose }: { onclose: () => void } = $props();
   let profile = $state(false);
+  let backupBusy = $state(false);
+  async function backupDevice() {
+    if (backupBusy) return;
+    backupBusy = true;
+    try {
+      const snapshot = JSON.parse(JSON.stringify({ data: store.data, device: store.device }));
+      if (await saveDeviceBackup(snapshot)) store.toast(isBundledAndroid ? (store.lang === 'ru' ? 'Копия сохранена' : 'Backup saved') : (store.lang === 'ru' ? 'Скачивание началось' : 'Download started'));
+    } catch {
+      store.toast(store.lang === 'ru' ? 'Не удалось сохранить копию. Проверьте память и доступ к файлам.' : 'Backup failed. Check storage and file access.');
+    } finally { backupBusy = false; }
+  }
   const s = $derived(store.data.settings);
   const themes = Object.entries(THEMES) as [Theme, [string, string]][];
   const SECTION_LABEL: Record<OptionalSection, 'navCalls' | 'navNotes' | 'navHealth' | 'navFinance' | 'navFocus'> = { calls: 'navCalls', notes: 'navNotes', health: 'navHealth', finance: 'navFinance', focus: 'navFocus' };
@@ -64,6 +77,10 @@
 </script>
 
 <Sheet title={store.t('settings')} {onclose} top>
+  <SettingsGroup id="backup" icon="file" title={store.lang === 'ru' ? 'Резервная копия' : 'Backup'}>
+    <p class="sub">{store.lang === 'ru' ? 'Данные и вложения этого устройства сохраняются в ZIP без пароля. Выберите защищённое место. Файлы с других устройств не входят в копию.' : 'Data and attachments on this device are saved in an unencrypted ZIP. Choose a secure location. Files on other devices are not included.'}</p>
+    <button class="line-btn wide" type="button" disabled={backupBusy} onclick={backupDevice}>{backupBusy ? (store.lang === 'ru' ? 'Сохранение…' : 'Saving…') : (store.lang === 'ru' ? 'Сохранить копию' : 'Save backup')}</button>
+  </SettingsGroup>
   <SettingsGroup id="account" icon="sync" title={store.t('account')} summary={sync.user ? sync.user.name || sync.user.email : !sync.authReady ? store.t('checkingAccount') : sync.state === 'off' ? store.t('syncOff') : sync.state === 'error' ? store.t('syncError') : store.t('syncSignedOut')}>
     <Account />
   </SettingsGroup>
