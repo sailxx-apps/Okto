@@ -2,7 +2,7 @@
 import type { User } from 'firebase/auth';
 import { initialMerge } from './merge';
 import { newPasswordIssue } from './passwordPolicy';
-import type { Collection } from './model';
+import { normSettings, type Collection, type HealthDay, type Settings } from './model';
 import { store } from './store.svelte';
 import { androidCall, isBundledAndroid } from './android';
 
@@ -29,6 +29,7 @@ class Sync {
   private stops: (() => void)[] = [];
   private pending = 0;
   private starting: Promise<void> | null = null;
+  private restoreReady = false;
 
   async start() {
     if (!syncEnabled || this.fb) return;
@@ -181,7 +182,63 @@ class Sync {
     }
   }
 
-  private disconnect() { this.stops.forEach((s) => s()); this.stops = []; }
+  private disconnect() { this.restoreReady = false; this.stops.forEach((s) => s()); this.stops = []; }
+
+  /** Create missing date records atomically. Never overwrite an existing cloud or local day. */
+  async restoreHealth(records: HealthDay[]): Promise<{ restored: number; conflicts: number }> {
+    if (!records.length) return { restored: 0, conflicts: 0 };
+    if (!this.restoreReady || !this.fb?.auth.currentUser || !navigator.onLine) throw new Error('Online account sync is required');
+    const { db, fs, auth } = this.fb;
+    const uid = auth.currentUser.uid;
+    await fs.waitForPendingWrites(db);
+    let restored = 0, conflicts = 0;
+    for (const record of records) {
+      if (auth.currentUser?.uid !== uid || !this.restoreReady) throw new Error('Account changed');
+      if (store.snapshot().health[record.id]) { conflicts++; continue; }
+      const ref = fs.doc(db, 'users', uid, 'health', record.id);
+      const added = await fs.runTransaction(db, async (tx: any) => {
+        const remote = await tx.get(ref);
+        if (auth.currentUser?.uid !== uid || !this.restoreReady) throw new Error('Account changed');
+        if (remote.exists() || store.snapshot().health[record.id]) return false;
+        tx.set(ref, clean(record));
+        return true;
+      });
+      if (added) { restored++; if (!store.snapshot().health[record.id]) store.applyRemote('health', [record]); }
+      else conflicts++;
+    }
+    return { restored, conflicts };
+  }
+
+  /** Preserve the previous settings in a private history document before replacing them. */
+  async restoreSettings(candidate: Settings): Promise<boolean> {
+    if (!this.restoreReady || !this.fb?.auth.currentUser || !navigator.onLine) throw new Error('Online account sync is required');
+    const { db, fs, auth } = this.fb;
+    const uid = auth.currentUser.uid;
+    if (isBundledAndroid && store.device.androidSettingsOwner !== uid) throw new Error('Account settings are not ready');
+    await fs.waitForPendingWrites(db);
+    const previous = store.snapshot().settings;
+    const expected = JSON.stringify(previous);
+    const expectedNormalized = JSON.stringify(normSettings(previous, previous.lang));
+    const backupKey = `okto-settings-before-restore-${crypto.randomUUID()}`;
+    localStorage.setItem(backupKey, expected);
+    if (localStorage.getItem(backupKey) !== expected) throw new Error('Cannot preserve previous settings');
+    const ref = fs.doc(db, 'users', uid, 'settings', 'main');
+    const history = fs.doc(db, 'users', uid, 'restoreHistory', crypto.randomUUID());
+    const restored = await fs.runTransaction(db, async (tx: any) => {
+      const remote = await tx.get(ref);
+      if (auth.currentUser?.uid !== uid || !this.restoreReady || JSON.stringify(store.snapshot().settings) !== expected) throw new Error('Settings changed during restore');
+      if (remote.exists() && JSON.stringify(normSettings(remote.data(), previous.lang)) !== expectedNormalized) return null;
+      const updatedAt = Math.max(Date.now(), previous.updatedAt + 1, candidate.updatedAt + 1);
+      if (!Number.isSafeInteger(updatedAt)) throw new Error('Invalid settings timestamp');
+      const next = { ...candidate, id: 'main' as const, updatedAt };
+      tx.set(history, { kind: 'settings-before-restore', savedAt: Date.now(), settings: clean(previous), cloudSettings: remote.exists() ? clean(remote.data()) : null });
+      tx.set(ref, clean(next));
+      return next;
+    });
+    if (!restored) return false;
+    if (JSON.stringify(store.snapshot().settings) === expected) store.applyRemote('settings', [restored]);
+    return true;
+  }
 
   private async connect(uid: string) {
     this.disconnect();
@@ -267,6 +324,7 @@ class Sync {
       this.stops.push(store.onLive(pushLive));
       this.stops.push(() => clearTimeout(liveTimer));
       this.state = navigator.onLine ? 'synced' : 'offline';
+      this.restoreReady = true;
     } catch (e) {
       this.disconnect();
       console.error(e);

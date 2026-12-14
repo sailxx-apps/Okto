@@ -12,9 +12,9 @@ import java.util.zip.ZipFile
 
 /** Checks a complete snapshot before replacing the local staging copy or uploading. */
 internal object SnapshotValidator {
-    // Keep uploaded snapshots within the current on-device restore limits.
-    private const val MAX_ARCHIVE = 160L * 1024 * 1024
-    private const val MAX_TOTAL = 128L * 1024 * 1024
+    // The restore reader checks stored ZIP entries in slices instead of loading the archive at once.
+    private const val MAX_ARCHIVE = 1024L * 1024 * 1024
+    private const val MAX_TOTAL = 1024L * 1024 * 1024
     private const val MAX_JSON = 20L * 1024 * 1024
     fun validate(file: File) {
         if (file.length() !in 22..MAX_ARCHIVE) throw IOException("Invalid archive size")

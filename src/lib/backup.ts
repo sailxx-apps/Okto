@@ -51,6 +51,8 @@ async function base64(chunk: Uint8Array): Promise<string> {
 /** Prepare a native, atomically replaced snapshot for the Drive worker. */
 export async function saveAutomaticSnapshot(snapshot: unknown) {
   const files = (await allFiles()).sort((a, b) => a.id.localeCompare(b.id));
+  // Large Drive copies need file-backed storage for restoration on this WebView.
+  if (files.reduce((sum, file) => sum + file.blob.size, 0) > 128 * 1024 * 1024 && !navigator.storage?.getDirectory) throw new Error('Large backup storage is unavailable');
   await androidCall({ type: 'snapshotStart' });
   try {
     await writeBackup(snapshot, files, { write: async chunk => {

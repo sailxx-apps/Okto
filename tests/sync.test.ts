@@ -10,7 +10,10 @@ async function createSync(store: unknown, isBundledAndroid = false) {
     .replace('export const sync = new Sync();', 'return new Sync();');
   const js = ts.transpileModule(source, { compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ESNext } }).outputText.replace(/export \{\};?/, '');
   const { initialMerge } = await import('../src/lib/merge');
-  return new Function('store', 'initialMerge', '$state', 'navigator', 'isBundledAndroid', js)(store, initialMerge, (x: unknown) => x, { onLine: true }, isBundledAndroid);
+  const { normSettings } = await import('../src/lib/model');
+  const saved = new Map<string, string>();
+  const localStorage = { setItem: (key: string, value: string) => saved.set(key, value), getItem: (key: string) => saved.get(key) ?? null };
+  return new Function('store', 'initialMerge', '$state', 'navigator', 'isBundledAndroid', 'normSettings', 'localStorage', 'crypto', js)(store, initialMerge, (x: unknown) => x, { onLine: true }, isBundledAndroid, normSettings, localStorage, globalThis.crypto);
 }
 
 it('uploads edits made during initial reads and commits after older initial batches', async () => {
@@ -79,3 +82,85 @@ it('restores account appearance on first Android sign-in even if onboarding was 
   expect(store.restoreAccountSettings).toHaveBeenCalledWith(account, 'existing-user');
   expect(writeBatch).not.toHaveBeenCalled();
 });
+
+it('restores only health dates absent both locally and on the server', async () => {
+  const local: Record<string, any> = { '2026-01-01': { id: '2026-01-01', water: 9 } };
+  const cloud = new Map<string, any>([['users/u/health/2026-01-02', { water: 7 }]]);
+  const store = { snapshot: () => ({ health: local }), applyRemote: (_c: string, rows: any[]) => rows.forEach(row => local[row.id] = row) };
+  const fs = {
+    waitForPendingWrites: async () => {}, doc: (...parts: unknown[]) => parts.slice(1).join('/'),
+    runTransaction: async (_db: unknown, fn: (tx: any) => Promise<unknown>) => fn({ get: async (ref: string) => ({ exists: () => cloud.has(ref) }), set: (ref: string, value: any) => cloud.set(ref, value) }),
+  };
+  const sync = await createSync(store);
+  sync.fb = { db: {}, fs, auth: { currentUser: { uid: 'u' } } }; sync.restoreReady = true;
+  const day = (id: string) => ({ id, water: 3, sleep: 8, weight: 70, updatedAt: 10, deleted: false });
+  expect(await sync.restoreHealth([day('2026-01-01'), day('2026-01-02'), day('2026-01-03')])).toEqual({ restored: 1, conflicts: 2 });
+  expect(local['2026-01-01'].water).toBe(9);
+  expect(cloud.get('users/u/health/2026-01-02').water).toBe(7);
+  expect(local['2026-01-03'].water).toBe(3);
+});
+
+it('archives prior settings and refuses a changed cloud version', async () => {
+  const { defaultSettings } = await import('../src/lib/model');
+  let settings = { ...defaultSettings('en'), theme: 'dark', updatedAt: 4 };
+  const cloud = new Map<string, any>([['users/u/settings/main', structuredClone(settings)]]);
+  const store = { device: {}, snapshot: () => ({ settings }), applyRemote: (_c: string, rows: any[]) => { settings = rows[0]; } };
+  const fs = {
+    waitForPendingWrites: async () => {}, doc: (...parts: unknown[]) => parts.slice(1).join('/'),
+    runTransaction: async (_db: unknown, fn: (tx: any) => Promise<unknown>) => fn({ get: async (ref: string) => ({ exists: () => cloud.has(ref), data: () => cloud.get(ref) }), set: (ref: string, value: any) => cloud.set(ref, value) }),
+  };
+  const sync = await createSync(store);
+  sync.fb = { db: {}, fs, auth: { currentUser: { uid: 'u' } } }; sync.restoreReady = true;
+  const candidate = { ...defaultSettings('en'), theme: 'light', updatedAt: 2 };
+  expect(await sync.restoreSettings(candidate)).toBe(true);
+  expect(settings.theme).toBe('light');
+  expect([...cloud.entries()].find(([key]) => key.includes('/restoreHistory/'))?.[1].settings.theme).toBe('dark');
+  cloud.set('users/u/settings/main', { ...settings, theme: 'system', updatedAt: settings.updatedAt + 1 });
+  expect(await sync.restoreSettings(candidate)).toBe(false);
+  expect(cloud.get('users/u/settings/main').theme).toBe('system');
+});
+
+it('does not replace settings when a local edit occurs during the transaction', async () => {
+  const { defaultSettings } = await import('../src/lib/model');
+  let settings = { ...defaultSettings('en'), theme: 'dark', updatedAt: 4 };
+  const before = structuredClone(settings), writes: unknown[] = [];
+  const store = { device: {}, snapshot: () => ({ settings }), applyRemote: vi.fn() };
+  const fs = {
+    waitForPendingWrites: async () => {}, doc: (...parts: unknown[]) => parts.slice(1).join('/'),
+    runTransaction: async (_db: unknown, fn: (tx: any) => Promise<unknown>) => fn({ get: async () => { settings = { ...settings, name: 'new edit', updatedAt: 5 }; return { exists: () => true, data: () => before }; }, set: (...args: unknown[]) => writes.push(args) }),
+  };
+  const sync = await createSync(store);
+  sync.fb = { db: {}, fs, auth: { currentUser: { uid: 'u' } } }; sync.restoreReady = true;
+  await expect(sync.restoreSettings(defaultSettings('en'))).rejects.toThrow('Settings changed');
+  expect(writes).toHaveLength(0);
+  expect(settings.name).toBe('new edit');
+});
+
+it.skipIf(!process.env.OKTO_RESTORE_EMULATOR)('restores with real Firestore transactions in an isolated emulator', async () => {
+  const { initializeApp, deleteApp } = await import('firebase/app');
+  const fs = await import('firebase/firestore');
+  const { defaultSettings } = await import('../src/lib/model');
+  const app = initializeApp({ projectId: 'demo-okto-restore', apiKey: 'test', appId: 'test' }, `restore-${crypto.randomUUID()}`);
+  const db = fs.getFirestore(app);
+  fs.connectFirestoreEmulator(db, '127.0.0.1', 8189);
+  const uid = `test-${crypto.randomUUID()}`;
+  const healthRef = fs.doc(db, 'users', uid, 'health', '2026-01-02');
+  const settingsRef = fs.doc(db, 'users', uid, 'settings', 'main');
+  let settings = { ...defaultSettings('en'), theme: 'dark', updatedAt: 4 };
+  const health: Record<string, any> = {};
+  const store = { device: {}, snapshot: () => ({ settings, health }), applyRemote: (c: string, rows: any[]) => { if (c === 'settings') settings = rows[0]; else rows.forEach(row => health[row.id] = row); } };
+  try {
+    await fs.setDoc(healthRef, { id: '2026-01-02', water: 7, updatedAt: 1 });
+    await fs.setDoc(settingsRef, settings);
+    const sync = await createSync(store);
+    sync.fb = { db, fs, auth: { currentUser: { uid } } }; sync.restoreReady = true;
+    const day = (id: string) => ({ id, water: 3, sleep: 8, weight: 70, updatedAt: 10, deleted: false });
+    expect(await sync.restoreHealth([day('2026-01-02'), day('2026-01-03')])).toEqual({ restored: 1, conflicts: 1 });
+    expect((await fs.getDoc(healthRef)).data()?.water).toBe(7);
+    expect(await sync.restoreSettings({ ...defaultSettings('en'), theme: 'light', updatedAt: 2 })).toBe(true);
+    expect((await fs.getDoc(settingsRef)).data()?.theme).toBe('light');
+    const history = await fs.getDocs(fs.collection(db, 'users', uid, 'restoreHistory'));
+    expect(history.size).toBe(1);
+    expect(history.docs[0].data().settings.theme).toBe('dark');
+  } finally { await fs.terminate(db); await deleteApp(app); }
+}, 30000);

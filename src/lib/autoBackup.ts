@@ -1,4 +1,5 @@
 import { androidCall, isBundledAndroid } from './android';
+import { downloadDriveCopyWith } from './driveDownload';
 import { saveAutomaticSnapshot } from './backup';
 import { store } from './store.svelte';
 
@@ -26,25 +27,7 @@ export async function connectDrive(): Promise<DriveStatus | null> {
 }
 export async function disableDrive() { await androidCall({ type: 'driveDisable' }); enabled = false; clearTimeout(timer); }
 export async function listDriveCopies(): Promise<DriveCopy[]> { return androidCall({ type: 'driveList' }); }
-export async function downloadDriveCopy(id: string): Promise<Blob> {
-  const expected = await androidCall<number>({ type: 'driveDownloadStart', id });
-  if (!Number.isSafeInteger(expected) || expected < 22 || expected > 160 * 1024 * 1024) { await androidCall({ type: 'driveDownloadClose' }); throw new Error('Backup too large'); }
-  const chunks: BlobPart[] = [];
-  let total = 0;
-  try {
-    while (true) {
-      const encoded = await androidCall<string>({ type: 'driveDownloadChunk' });
-      if (!encoded) break;
-      const binary = atob(encoded), bytes = new Uint8Array(binary.length);
-      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
-      total += bytes.length;
-      if (total > expected) throw new Error('Invalid download');
-      chunks.push(bytes.buffer as ArrayBuffer);
-    }
-    if (total !== expected) throw new Error('Incomplete download');
-    return new Blob(chunks, { type: 'application/zip' });
-  } finally { await androidCall({ type: 'driveDownloadClose' }); }
-}
+export async function downloadDriveCopy(id: string) { return downloadDriveCopyWith(id, androidCall); }
 export function startAutomaticBackup() {
   if (!isBundledAndroid) return () => {};
   const stop = store.onBackupDirty(changed);

@@ -1,9 +1,10 @@
-import type { Attachment, Data } from './model';
+import { newHealthDay, normSettings, type Attachment, type Data, type HealthDay, type Settings } from './model';
+import { isKey } from './date';
 
 type LocalFile = { id: string; blob: Blob; addedAt: number };
 type Collection = 'lists' | 'tasks' | 'notes' | 'sessions' | 'counters' | 'habits' | 'money' | 'health';
 type RecordRow = { id: string; updatedAt: number; deleted: boolean; [key: string]: any };
-export type RestorePlan = { data: Data; changes: { collection: Collection; record: RecordRow }[]; files: LocalFile[]; healthConflicts: number; missingFiles: number };
+export type RestorePlan = { data: Data; changes: { collection: Collection; record: RecordRow }[]; files: LocalFile[]; health: HealthDay[]; settings: Settings; healthConflicts: number; missingFiles: number };
 
 function randomId() { const bytes = crypto.getRandomValues(new Uint8Array(16)); return Array.from(bytes, b => b.toString(16).padStart(2, '0')).join(''); }
 
@@ -56,10 +57,15 @@ export function planRestore(current: Data, incoming: Data, localFiles: LocalFile
     }
   }
   let healthConflicts = 0;
+  const health: HealthDay[] = [];
   for (const raw of Object.values(incoming.health) as RecordRow[]) {
     if (raw.deleted) continue;
-    // Date-based IDs may already exist in the cloud even if this device has not seen them.
-    healthConflicts++;
+    if (!isKey(raw.id)) throw new Error('Invalid health date');
+    if (current.health[raw.id]) healthConflicts++;
+    else health.push(newHealthDay({ ...raw, updatedAt: Math.max(now, raw.updatedAt + 1) }));
   }
-  return { data, changes, files, healthConflicts, missingFiles };
+  const settings = normSettings(incoming.settings, current.settings.lang);
+  settings.hiddenLists = settings.hiddenLists.map(id => maps.get('lists')!.get(id)).filter((id): id is string => !!id);
+  settings.dashboard = settings.dashboard.map(block => block.type === 'counter' && block.counterId ? { ...block, counterId: maps.get('counters')!.get(block.counterId) ?? block.counterId } : block);
+  return { data, changes, files, health, settings, healthConflicts, missingFiles };
 }

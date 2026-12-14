@@ -37,4 +37,19 @@ describe('additive restore', () => {
     expect(plan.changes.find(x => x.collection === 'notes')!.record.attachments[0].id).not.toBe('missing');
     expect(plan.files).toHaveLength(0);
   });
+  it('prepares missing health dates and remaps settings references to restored records', () => {
+    const current = defaultData('en'), incoming = defaultData('en');
+    const list = Object.keys(incoming.lists)[0], counter = Object.keys(incoming.counters)[0];
+    incoming.health['2026-03-01'] = newHealthDay({ id: '2026-03-01', water: 4, sleep: 7.5 });
+    incoming.settings.hiddenLists = [list];
+    incoming.settings.dashboard = [{ type: 'counter', counterId: counter }];
+    incoming.settings.theme = 'dark';
+    let n = 0;
+    const plan = planRestore(current, incoming, [], 100, () => `new${++n}`);
+    expect(plan.health[0]).toMatchObject({ id: '2026-03-01', water: 4, sleep: 7.5 });
+    expect(current.health['2026-03-01']).toBeUndefined();
+    expect(plan.settings.theme).toBe('dark');
+    expect(plan.settings.hiddenLists[0]).toBe(plan.changes.find(row => row.collection === 'lists')?.record.id);
+    expect(plan.settings.dashboard[0].counterId).toBe(plan.changes.find(row => row.collection === 'counters')?.record.id);
+  });
 });

@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { glassGlide } from '../lib/glassGlide';
   import Sheet from './Sheet.svelte';
   import Account from './Account.svelte';
@@ -27,10 +27,19 @@
   let restoreBusy = $state(false);
   let restorePlan = $state<RestorePlan | null>(null);
   let restoreExpected = '';
+  let includeSettings = $state(false);
+  let restoreCleanup: (() => Promise<void>) | null = null;
   let drive = $state<DriveStatus | null>(null);
   let driveBusy = $state(false);
   let driveCopies = $state<DriveCopy[] | null>(null);
   onMount(() => { if (isBundledAndroid) void driveStatus().then(s => drive = s).catch(() => {}); });
+  onDestroy(() => { void restoreCleanup?.(); });
+  async function clearRestore() {
+    restorePlan = null;
+    includeSettings = false;
+    const cleanup = restoreCleanup; restoreCleanup = null;
+    await cleanup?.();
+  }
   async function connectBackupDrive() {
     driveBusy = true;
     try { drive = await connectDrive() ?? drive; }
@@ -43,8 +52,9 @@
     catch { store.toast(store.lang === 'ru' ? 'Не удалось получить копии с Диска' : 'Could not list Drive backups'); }
     finally { driveBusy = false; }
   }
-  async function prepareRestore(file: Blob) {
-    restorePlan = null;
+  async function prepareRestore(file: Blob, cleanup: (() => Promise<void>) | null = null) {
+    await clearRestore();
+    restoreCleanup = cleanup;
     restoreExpected = '';
     restoreBusy = true;
     try {
@@ -52,13 +62,13 @@
       const current = store.snapshot();
       restoreExpected = JSON.stringify(current);
       restorePlan = planRestore(current, archive.data, archive.files);
-    } catch { store.toast(store.lang === 'ru' ? 'Копия повреждена, не поддерживается или слишком велика.' : 'Backup is damaged, unsupported, or too large.'); }
+    } catch { await clearRestore(); store.toast(store.lang === 'ru' ? 'Копия повреждена, не поддерживается или слишком велика.' : 'Backup is damaged, unsupported, or too large.'); }
     finally { restoreBusy = false; }
   }
   async function selectDriveBackup(id: string) {
     if (driveBusy || restoreBusy) return;
     driveBusy = true;
-    try { const file = await downloadDriveCopy(id); driveCopies = null; await prepareRestore(file); }
+    try { const result = await downloadDriveCopy(id); driveCopies = null; await prepareRestore(result.file, result.cleanup); }
     catch { store.toast(store.lang === 'ru' ? 'Не удалось скачать копию' : 'Could not download backup'); }
     finally { driveBusy = false; }
   }
@@ -72,12 +82,18 @@
   async function applyRestore() {
     if (!restorePlan || restoreBusy) return;
     restoreBusy = true;
+    const plan = restorePlan;
+    let mainApplied = false;
     try {
-      await addRestoredFiles(restorePlan.files);
-      const notified = store.applyRestore(restorePlan, restoreExpected);
-      restorePlan = null;
-      store.toast(notified ? (store.lang === 'ru' ? 'Записи добавлены' : 'Entries restored') : (store.lang === 'ru' ? 'Записи сохранены на устройстве; проверьте синхронизацию.' : 'Entries saved on this device; check sync.'));
-    } catch { store.toast(store.lang === 'ru' ? 'Восстановление не завершено. Выберите копию снова.' : 'Restore was not completed. Select the backup again.'); restorePlan = null; }
+      await addRestoredFiles(plan.files);
+      const notified = store.applyRestore(plan, restoreExpected);
+      mainApplied = true;
+      const health = await sync.restoreHealth(plan.health);
+      const settings = !includeSettings || await sync.restoreSettings(plan.settings);
+      await clearRestore();
+      if (health.conflicts || plan.healthConflicts || !settings || !notified) store.toast(store.lang === 'ru' ? 'Записи добавлены; часть здоровья или настройки сохранены в исходной копии из-за конфликта.' : 'Entries added; conflicting health or settings remain in the original backup.');
+      else store.toast(store.lang === 'ru' ? 'Записи восстановлены' : 'Entries restored');
+    } catch { store.toast(mainApplied ? (store.lang === 'ru' ? 'Основные записи добавлены. Здоровье и настройки восстановлены не полностью; проверьте вход и интернет.' : 'Main entries were added. Health and settings were not fully restored; check sign-in and connection.') : (store.lang === 'ru' ? 'Восстановление не завершено. Выберите копию снова.' : 'Restore was not completed. Select the backup again.')); await clearRestore(); }
     finally { restoreBusy = false; }
   }
   async function backupDevice() {
@@ -157,13 +173,15 @@
     {/if}
     <p class="sub">{store.lang === 'ru' ? 'Данные и вложения этого устройства сохраняются в ZIP без пароля. Выберите защищённое место. Файлы с других устройств не входят в копию.' : 'Data and attachments on this device are saved in an unencrypted ZIP. Choose a secure location. Files on other devices are not included.'}</p>
     <button class="line-btn wide" type="button" disabled={backupBusy} onclick={backupDevice}>{backupBusy ? (store.lang === 'ru' ? 'Сохранение…' : 'Saving…') : (store.lang === 'ru' ? 'Сохранить копию' : 'Save backup')}</button>
-    <p class="sub">{store.lang === 'ru' ? 'Восстановление поддерживает копии до 128 МБ данных.' : 'Restore supports backups with up to 128 MB of data.'}</p>
+    <p class="sub">{store.lang === 'ru' ? 'Восстановление поддерживает копии Okto до 1 ГБ; для больших копий нужно свободное место на устройстве.' : 'Restore supports Okto backups up to 1 GB; large backups require free device storage.'}</p>
     <input bind:this={restoreInput} type="file" accept=".zip,application/zip" hidden onchange={chooseRestore} />
     <button class="line-btn wide" type="button" disabled={restoreBusy || backupBusy} onclick={() => restoreInput.click()}>{restoreBusy ? (store.lang === 'ru' ? 'Проверка…' : 'Checking…') : (store.lang === 'ru' ? 'Выбрать копию для восстановления' : 'Choose backup to restore')}</button>
     {#if restorePlan}
-      <p class="sub">{store.lang === 'ru' ? `Будет добавлено записей: ${restorePlan.changes.length}. Текущие записи сохранятся, возможны дубликаты. Показатели здоровья (${restorePlan.healthConflicts}) и настройки не изменятся; недоступных файлов: ${restorePlan.missingFiles}. Синхронизация может отправить новые записи в аккаунт.` : `Entries to add: ${restorePlan.changes.length}. Current entries are kept; duplicates are possible. Health records (${restorePlan.healthConflicts}) and settings remain unchanged; unavailable files: ${restorePlan.missingFiles}. New entries may sync to your account.`}</p>
+      <p class="sub">{store.lang === 'ru' ? `Будет добавлено записей: ${restorePlan.changes.length}; свободных дат здоровья: до ${restorePlan.health.length}. Уже занятых дат: ${restorePlan.healthConflicts}, они останутся в исходной копии. Недоступных файлов: ${restorePlan.missingFiles}. Для здоровья и настроек нужны вход в аккаунт и интернет. Возможны дубликаты.` : `Entries to add: ${restorePlan.changes.length}; up to ${restorePlan.health.length} available health dates. ${restorePlan.healthConflicts} existing dates remain in the original backup. Missing files: ${restorePlan.missingFiles}. Health and settings require sign-in and internet. Duplicates are possible.`}</p>
+      <label class="switch"><span>{store.lang === 'ru' ? 'Восстановить настройки из копии' : 'Restore settings from backup'}</span><input type="checkbox" bind:checked={includeSettings} /><i></i></label>
+      {#if includeSettings}<p class="sub">{store.lang === 'ru' ? 'Текущие настройки будут сохранены в истории аккаунта. Если они изменятся во время восстановления, замена отменится.' : 'Current settings are saved in account history. Replacement is cancelled if they change during restore.'}</p>{/if}
       <button class="line-btn wide" type="button" disabled={restoreBusy} onclick={applyRestore}>{store.lang === 'ru' ? 'Добавить записи из копии' : 'Add entries from backup'}</button>
-      <button class="line-btn wide" type="button" disabled={restoreBusy} onclick={() => restorePlan = null}>{store.lang === 'ru' ? 'Отмена' : 'Cancel'}</button>
+      <button class="line-btn wide" type="button" disabled={restoreBusy} onclick={() => void clearRestore()}>{store.lang === 'ru' ? 'Отмена' : 'Cancel'}</button>
     {/if}
   </SettingsGroup>
   <SettingsGroup id="account" icon="sync" title={store.t('account')} summary={sync.user ? sync.user.name || sync.user.email : !sync.authReady ? store.t('checkingAccount') : sync.state === 'off' ? store.t('syncOff') : sync.state === 'error' ? store.t('syncError') : store.t('syncSignedOut')}>
