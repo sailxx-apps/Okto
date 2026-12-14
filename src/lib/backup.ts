@@ -6,7 +6,7 @@ type LocalFile = { id: string; blob: Blob; addedAt: number };
 type Sink = { write: (chunk: Uint8Array) => Promise<void> };
 
 /** Streams ZIP data in small pieces, including every local file, without reading credentials. */
-export async function writeBackup(snapshot: unknown, files: LocalFile[], sink: Sink) {
+export async function writeBackup(snapshot: unknown, files: LocalFile[], sink: Sink, createdAt = new Date().toISOString()) {
   let pending = Promise.resolve();
   let error: Error | null = null;
   const zip = new Zip((err, chunk) => {
@@ -16,14 +16,16 @@ export async function writeBackup(snapshot: unknown, files: LocalFile[], sink: S
   const flush = async () => { await pending; if (error) throw error; };
   const put = async (name: string, value: Uint8Array) => {
     const entry = new ZipPassThrough(name);
+    entry.mtime = new Date(1980, 0, 1);
     zip.add(entry);
     entry.push(value, true);
     await flush();
   };
   await put('data.json', strToU8(JSON.stringify(snapshot)));
-  await put('manifest.json', strToU8(JSON.stringify({ format: 'okto-device-backup-v1', createdAt: new Date().toISOString(), files: files.map((f, index) => ({ id: f.id, addedAt: f.addedAt, type: f.blob.type, size: f.blob.size, path: `files/${index}` })) })));
+  await put('manifest.json', strToU8(JSON.stringify({ format: 'okto-device-backup-v1', createdAt, files: files.map((f, index) => ({ id: f.id, addedAt: f.addedAt, type: f.blob.type, size: f.blob.size, path: `files/${index}` })) })));
   for (let index = 0; index < files.length; index++) {
     const entry = new ZipPassThrough(`files/${index}`);
+    entry.mtime = new Date(1980, 0, 1);
     zip.add(entry);
     const blob = files[index].blob;
     if (!blob.size) { entry.push(new Uint8Array(), true); await flush(); continue; }
@@ -44,6 +46,18 @@ async function base64(chunk: Uint8Array): Promise<string> {
     reader.onerror = () => reject(reader.error);
     reader.readAsDataURL(new Blob([chunk.slice().buffer as ArrayBuffer]));
   });
+}
+
+/** Prepare a native, atomically replaced snapshot for the Drive worker. */
+export async function saveAutomaticSnapshot(snapshot: unknown) {
+  const files = (await allFiles()).sort((a, b) => a.id.localeCompare(b.id));
+  await androidCall({ type: 'snapshotStart' });
+  try {
+    await writeBackup(snapshot, files, { write: async chunk => {
+      for (let offset = 0; offset < chunk.length; offset += 128 * 1024) await androidCall({ type: 'snapshotChunk', data: await base64(chunk.subarray(offset, offset + 128 * 1024)) });
+    } }, '1980-01-01T00:00:00.000Z');
+    await androidCall({ type: 'snapshotFinish' });
+  } catch (error) { await androidCall({ type: 'snapshotAbort' }).catch(() => {}); throw error; }
 }
 
 /** Returns false when the user cancels the document picker. */

@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte';
+  import { startAutomaticBackup } from './lib/autoBackup';
   import Nav from './components/Nav.svelte';
   import Toast from './components/Toast.svelte';
   import Settings from './components/Settings.svelte';
@@ -109,6 +110,7 @@
   });
 
   onMount(() => {
+    const stopAutomaticBackup = startAutomaticBackup();
     type TrayWebView = EventTarget & { postMessage(value: string): void };
     const webview = tray ? (window as Window & { chrome?: { webview?: TrayWebView } }).chrome?.webview : undefined;
     const receiveTraySignIn = async (event: Event) => {
@@ -172,6 +174,7 @@
     document.addEventListener('keydown', onKey);
     const stopSwipe = sectionSwipe((r) => store.shows(r));
     return () => {
+      stopAutomaticBackup();
       stopSwipe();
       clearInterval(timer);
       clearTimeout(gc);

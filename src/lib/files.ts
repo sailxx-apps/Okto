@@ -63,6 +63,19 @@ export async function allFiles(): Promise<{ id: string; blob: Blob; addedAt: num
   });
 }
 
+/** Restore uses add(), never put(): a collision aborts the whole attachment transaction. */
+export async function addRestoredFiles(files: { id: string; blob: Blob; addedAt: number }[]) {
+  if (!files.length) return;
+  const d = await db();
+  await new Promise<void>((resolve, reject) => {
+    const tx = d.transaction(STORE, 'readwrite');
+    const objectStore = tx.objectStore(STORE);
+    for (const file of files) objectStore.add({ blob: file.blob, addedAt: file.addedAt } satisfies Rec, file.id);
+    tx.oncomplete = () => resolve();
+    tx.onerror = tx.onabort = () => reject(tx.error ?? new Error('Cannot save restored attachments'));
+  });
+}
+
 export async function deleteFiles(ids: string[]) {
   if (!ids.length) return;
   await run('readwrite', (s) => { ids.forEach((id) => s.delete(id)); }).catch(() => {});

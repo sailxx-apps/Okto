@@ -57,12 +57,13 @@
         </section>
         <section>
           <h3>2. Данные и цели обработки</h3>
-          <p>Для работы планировщика на устройстве хранятся введённые вами записи, включая задачи, привычки, заметки, события, сведения о здоровье и финансах, а также настройки и вложения. При входе записи, настройки и метаданные вложений синхронизируются через Cloud Firestore. Содержимое файлов остаётся на устройстве.</p>
+          <p>Для работы планировщика на устройстве хранятся введённые вами записи, включая задачи, привычки, заметки, события, сведения о здоровье и финансах, а также настройки и вложения. При входе записи, настройки и метаданные вложений синхронизируются через Cloud Firestore. Содержимое файлов остаётся на устройстве, если вы не создаёте резервную копию.</p>
           <p>Firebase Authentication обрабатывает email, идентификатор аккаунта, данные аутентификации и, при входе через Google, предоставленные им сведения профиля. Эти данные используются для входа, защиты сессии, подтверждения адреса, восстановления доступа и синхронизации. Okto не хранит пароль в открытом виде.</p>
         </section>
         <section id="ru-notes">
           <h3>Okto Notes для Android</h3>
           <p>Okto Notes хранит заметки, записи дневника, настройки и файлы во внутренней памяти приложения. При добровольном входе в общий аккаунт Okto через Firebase Authentication синхронизируются заметки, включая текст, метки и сведения об удалении. Записи дневника и содержимое файлов не передаются в Firestore. Выход прекращает синхронизацию и сохраняет локальные записи.</p>
+          <p>При добровольном подключении Google Диска приложение сохраняет в выбранном аккаунте резервные копии записей и файлов, включая записи дневника Notes. Копии могут создаваться в фоне; их содержимое зависит от приложения и устройства. ZIP-архивы не защищены отдельным паролем. Отключение копирования не удаляет ранее созданные архивы: управлять ими можно на Google Диске.</p>
           <p>Удаление заметки при включённой синхронизации распространяется на подключённые устройства. Удаление приложения очищает локальные данные приложения. Запросить удаление облачных данных или аккаунта можно указанным ниже способом. <a href="https://github.com/sailxx-apps/Notes">Исходный код Okto Notes</a> опубликован под лицензией Apache 2.0.</p>
         </section>
         <section>
@@ -84,12 +85,13 @@
         </section>
         <section>
           <h3>2. Data and purposes</h3>
-          <p>Okto stores the content you enter on your device, including tasks, habits, notes, events, health and financial entries, settings, and attachments. When you sign in, Okto syncs entries, settings, and attachment metadata through Cloud Firestore. File contents stay on your device.</p>
+          <p>Okto stores the content you enter on your device, including tasks, habits, notes, events, health and financial entries, settings, and attachments. When you sign in, Okto syncs entries, settings, and attachment metadata through Cloud Firestore. File contents stay on your device unless you create a backup.</p>
           <p>Firebase Authentication processes your email address, account identifier, authentication data and, if you sign in with Google, the profile information Google provides. It processes this data for sign-in, session security, email verification, account recovery, and sync. Okto does not store passwords in plain text.</p>
         </section>
         <section id="en-notes">
           <h3>Okto Notes for Android</h3>
           <p>Okto Notes stores notes, diary entries, settings, and files in the app’s internal storage. If you choose to sign in to your shared Okto account through Firebase Authentication, the app syncs notes, including text, labels, and deletion status. The app does not upload diary entries or file contents to Firestore. Signing out stops sync and keeps your local entries.</p>
+          <p>If you choose to connect Google Drive, the app saves backups of entries and files, including Notes diary entries, to the selected account. Backups may run in the background and their contents depend on the app and device. ZIP archives do not have a separate password. Turning off backup does not delete existing archives; you can manage them in Google Drive.</p>
           <p>When sync is enabled, deleting a note propagates to connected devices. Uninstalling the app clears its local app data. See the section below to request deletion of cloud data or your account. <a href="https://github.com/sailxx-apps/Notes">Okto Notes is open source</a> under the Apache 2.0 license.</p>
         </section>
         <section>

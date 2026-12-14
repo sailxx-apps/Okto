@@ -56,6 +56,7 @@ class PlannerActivity : ComponentActivity() {
     private lateinit var web: WebView
     private lateinit var container: FrameLayout
     private lateinit var downloads: PlannerDownloads
+    private lateinit var drive: PlannerDrive
     private var fileChooser: ValueCallback<Array<Uri>>? = null
     private var captured: Uri? = null
     private var permissionReply: Reply? = null
@@ -78,6 +79,7 @@ class PlannerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         downloads = PlannerDownloads(this)
+        drive = PlannerDrive(this)
         WindowCompat.setDecorFitsSystemWindows(window, false)
         @Suppress("DEPRECATION")
         window.statusBarColor = Color.TRANSPARENT
@@ -179,6 +181,7 @@ class PlannerActivity : ComponentActivity() {
     override fun onDestroy() {
         fileChooser?.onReceiveValue(null)
         downloads.close()
+        drive.close()
         container.removeView(web)
         web.destroy()
         super.onDestroy()
@@ -273,6 +276,7 @@ class PlannerActivity : ComponentActivity() {
             "live" -> PlannerNotifications.live(this, msg.optJSONObject("view"))
             "reminders" -> PlannerNotifications.updateSchedule(this, msg)
             "saveStart", "saveChunk", "saveFinish" -> downloads.handle(msg, reply)
+            "driveStatus", "driveConnect", "driveDisable", "driveSnapshotFailed", "snapshotStart", "snapshotChunk", "snapshotFinish", "snapshotAbort", "driveList", "driveDownloadStart", "driveDownloadChunk", "driveDownloadClose" -> drive.handle(msg, reply)
         }
     }
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { onMount } from 'svelte';
   import { glassGlide } from '../lib/glassGlide';
   import Sheet from './Sheet.svelte';
   import Account from './Account.svelte';
@@ -14,10 +15,71 @@
   import { buzz, chime, notifyGranted, requestNotify, systemNotify, unlockAudio, vibrationSupported } from '../lib/alerts';
   import { saveDeviceBackup } from '../lib/backup';
   import { isBundledAndroid } from '../lib/android';
+  import { readDeviceBackup } from '../lib/restoreArchive';
+  import { planRestore, type RestorePlan } from '../lib/restorePlan';
+  import { addRestoredFiles } from '../lib/files';
+  import { connectDrive, disableDrive, downloadDriveCopy, driveStatus, listDriveCopies, type DriveCopy, type DriveStatus } from '../lib/autoBackup';
 
   let { onclose }: { onclose: () => void } = $props();
   let profile = $state(false);
   let backupBusy = $state(false);
+  let restoreInput: HTMLInputElement;
+  let restoreBusy = $state(false);
+  let restorePlan = $state<RestorePlan | null>(null);
+  let restoreExpected = '';
+  let drive = $state<DriveStatus | null>(null);
+  let driveBusy = $state(false);
+  let driveCopies = $state<DriveCopy[] | null>(null);
+  onMount(() => { if (isBundledAndroid) void driveStatus().then(s => drive = s).catch(() => {}); });
+  async function connectBackupDrive() {
+    driveBusy = true;
+    try { drive = await connectDrive() ?? drive; }
+    catch { store.toast(store.lang === 'ru' ? 'Не удалось подключить Диск' : 'Could not connect Drive'); }
+    finally { driveBusy = false; }
+  }
+  async function listBackups() {
+    driveBusy = true;
+    try { driveCopies = await listDriveCopies(); drive = await driveStatus(); }
+    catch { store.toast(store.lang === 'ru' ? 'Не удалось получить копии с Диска' : 'Could not list Drive backups'); }
+    finally { driveBusy = false; }
+  }
+  async function prepareRestore(file: Blob) {
+    restorePlan = null;
+    restoreExpected = '';
+    restoreBusy = true;
+    try {
+      const archive = await readDeviceBackup(file);
+      const current = store.snapshot();
+      restoreExpected = JSON.stringify(current);
+      restorePlan = planRestore(current, archive.data, archive.files);
+    } catch { store.toast(store.lang === 'ru' ? 'Копия повреждена, не поддерживается или слишком велика.' : 'Backup is damaged, unsupported, or too large.'); }
+    finally { restoreBusy = false; }
+  }
+  async function selectDriveBackup(id: string) {
+    if (driveBusy || restoreBusy) return;
+    driveBusy = true;
+    try { const file = await downloadDriveCopy(id); driveCopies = null; await prepareRestore(file); }
+    catch { store.toast(store.lang === 'ru' ? 'Не удалось скачать копию' : 'Could not download backup'); }
+    finally { driveBusy = false; }
+  }
+  async function chooseRestore(e: Event) {
+    const input = e.currentTarget as HTMLInputElement;
+    const file = input.files?.[0];
+    input.value = '';
+    if (!file || restoreBusy) return;
+    await prepareRestore(file);
+  }
+  async function applyRestore() {
+    if (!restorePlan || restoreBusy) return;
+    restoreBusy = true;
+    try {
+      await addRestoredFiles(restorePlan.files);
+      const notified = store.applyRestore(restorePlan, restoreExpected);
+      restorePlan = null;
+      store.toast(notified ? (store.lang === 'ru' ? 'Записи добавлены' : 'Entries restored') : (store.lang === 'ru' ? 'Записи сохранены на устройстве; проверьте синхронизацию.' : 'Entries saved on this device; check sync.'));
+    } catch { store.toast(store.lang === 'ru' ? 'Восстановление не завершено. Выберите копию снова.' : 'Restore was not completed. Select the backup again.'); restorePlan = null; }
+    finally { restoreBusy = false; }
+  }
   async function backupDevice() {
     if (backupBusy) return;
     backupBusy = true;
@@ -78,8 +140,31 @@
 
 <Sheet title={store.t('settings')} {onclose} top>
   <SettingsGroup id="backup" icon="file" title={store.lang === 'ru' ? 'Резервная копия' : 'Backup'}>
+    {#if isBundledAndroid}
+      <p class="sub">{drive?.account ? (store.lang === 'ru' ? `Google Диск: ${drive.account}. Копии создаются при работе приложения и загружаются при подключении к интернету.` : `Google Drive: ${drive.account}. Backups are prepared while the app runs and uploaded when online.`) : (store.lang === 'ru' ? 'Автоматическое копирование на Google Диск выключено.' : 'Automatic Google Drive backup is off.')}</p>
+      {#if drive?.account && !drive.lastSuccess}<p class="sub">{store.lang === 'ru' ? 'Первая копия ещё не подтверждена.' : 'The first backup has not been confirmed yet.'}</p>{/if}
+      {#if drive?.account && drive.lastSuccess}<p class="sub">{store.lang === 'ru' ? 'Последняя копия: ' : 'Last backup: '}{new Date(drive.lastSuccess).toLocaleString()}</p>{/if}
+      {#if drive?.needsAuthorization || (drive && drive.lastFailure > drive.lastSuccess)}<p class="sub">{store.lang === 'ru' ? 'Проверьте доступ, интернет и место на Диске.' : 'Check Drive access, connection and storage.'}</p>{/if}
+      <button class="line-btn wide" type="button" disabled={driveBusy} onclick={connectBackupDrive}>{drive?.account ? (store.lang === 'ru' ? 'Сменить аккаунт Диска' : 'Change Drive account') : (store.lang === 'ru' ? 'Подключить Google Диск' : 'Connect Google Drive')}</button>
+      {#if drive?.account}
+        <button class="line-btn wide" type="button" disabled={driveBusy} onclick={listBackups}>{store.lang === 'ru' ? 'Копии на Диске' : 'Drive backups'}</button>
+        <button class="line-btn wide" type="button" disabled={driveBusy} onclick={async () => { driveBusy = true; try { await disableDrive(); drive = await driveStatus(); driveCopies = null; } finally { driveBusy = false; } }}>{store.lang === 'ru' ? 'Отключить автокопирование' : 'Turn off automatic backup'}</button>
+      {/if}
+      {#if driveCopies}
+        {#if driveCopies.length === 0}<p class="sub">{store.lang === 'ru' ? 'Копий пока нет' : 'No backups found'}</p>{/if}
+        {#each driveCopies as copy (copy.id)}<button class="line-btn wide" type="button" disabled={driveBusy || restoreBusy} onclick={() => selectDriveBackup(copy.id)}>{copy.createdAt ? new Date(copy.createdAt).toLocaleString() : copy.name}</button>{/each}
+      {/if}
+    {/if}
     <p class="sub">{store.lang === 'ru' ? 'Данные и вложения этого устройства сохраняются в ZIP без пароля. Выберите защищённое место. Файлы с других устройств не входят в копию.' : 'Data and attachments on this device are saved in an unencrypted ZIP. Choose a secure location. Files on other devices are not included.'}</p>
     <button class="line-btn wide" type="button" disabled={backupBusy} onclick={backupDevice}>{backupBusy ? (store.lang === 'ru' ? 'Сохранение…' : 'Saving…') : (store.lang === 'ru' ? 'Сохранить копию' : 'Save backup')}</button>
+    <p class="sub">{store.lang === 'ru' ? 'Восстановление поддерживает копии до 128 МБ данных.' : 'Restore supports backups with up to 128 MB of data.'}</p>
+    <input bind:this={restoreInput} type="file" accept=".zip,application/zip" hidden onchange={chooseRestore} />
+    <button class="line-btn wide" type="button" disabled={restoreBusy || backupBusy} onclick={() => restoreInput.click()}>{restoreBusy ? (store.lang === 'ru' ? 'Проверка…' : 'Checking…') : (store.lang === 'ru' ? 'Выбрать копию для восстановления' : 'Choose backup to restore')}</button>
+    {#if restorePlan}
+      <p class="sub">{store.lang === 'ru' ? `Будет добавлено записей: ${restorePlan.changes.length}. Текущие записи сохранятся, возможны дубликаты. Показатели здоровья (${restorePlan.healthConflicts}) и настройки не изменятся; недоступных файлов: ${restorePlan.missingFiles}. Синхронизация может отправить новые записи в аккаунт.` : `Entries to add: ${restorePlan.changes.length}. Current entries are kept; duplicates are possible. Health records (${restorePlan.healthConflicts}) and settings remain unchanged; unavailable files: ${restorePlan.missingFiles}. New entries may sync to your account.`}</p>
+      <button class="line-btn wide" type="button" disabled={restoreBusy} onclick={applyRestore}>{store.lang === 'ru' ? 'Добавить записи из копии' : 'Add entries from backup'}</button>
+      <button class="line-btn wide" type="button" disabled={restoreBusy} onclick={() => restorePlan = null}>{store.lang === 'ru' ? 'Отмена' : 'Cancel'}</button>
+    {/if}
   </SettingsGroup>
   <SettingsGroup id="account" icon="sync" title={store.t('account')} summary={sync.user ? sync.user.name || sync.user.email : !sync.authReady ? store.t('checkingAccount') : sync.state === 'off' ? store.t('syncOff') : sync.state === 'error' ? store.t('syncError') : store.t('syncSignedOut')}>
     <Account />

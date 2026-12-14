@@ -1,4 +1,5 @@
 import { addDays, toKey, toMin, fromKey } from './date';
+import type { RestorePlan } from './restorePlan';
 import { fromLive, pomoSessionId, toLive } from './focusSync';
 import { DICT, locale, weekStartOf, type Key } from './i18n';
 import { leetcodePlan } from './leetcode';
@@ -50,6 +51,7 @@ class Store {
   private listeners: Listener[] = [];
   private liveListeners: (() => void)[] = [];
   private saveTimer: ReturnType<typeof setTimeout> | undefined;
+  private backupListeners: (() => void)[] = [];
   private toastTimer: ReturnType<typeof setTimeout> | undefined;
 
   constructor() {
@@ -120,8 +122,10 @@ class Store {
 
   /* ---------- persistence ---------- */
   onChange(fn: Listener) { this.listeners.push(fn); return () => { this.listeners = this.listeners.filter((l) => l !== fn); }; }
+  onBackupDirty(fn: () => void) { this.backupListeners.push(fn); return () => { this.backupListeners = this.backupListeners.filter(l => l !== fn); }; }
 
   private schedule() {
+    this.backupListeners.forEach(fn => fn());
     clearTimeout(this.saveTimer);
     this.saveTimer = setTimeout(() => this.flush(), 150);
   }
@@ -178,6 +182,22 @@ class Store {
 
   /** Full snapshot for the initial cloud merge. */
   snapshot() { return $state.snapshot(this.data) as Data; }
+
+  /** Persist an additive restore before exposing it or notifying cloud sync. */
+  applyRestore(plan: RestorePlan, expected: string) {
+    if (!this.storageOk || JSON.stringify(this.snapshot()) !== expected) throw new Error('Data changed during restore');
+    const saved = JSON.stringify({ v: 3, data: plan.data, device: $state.snapshot(this.device) });
+    localStorage.setItem(KEY, saved);
+    if (localStorage.getItem(KEY) !== saved) throw new Error('Restore was not saved');
+    clearTimeout(this.saveTimer);
+    this.data = plan.data;
+    this.backupListeners.forEach(fn => fn());
+    let notified = true;
+    for (const item of plan.changes) for (const listener of this.listeners) {
+      try { listener(item.collection, item.record); } catch { notified = false; }
+    }
+    return notified;
+  }
 
   /* ---------- toast ---------- */
   toast(text: string, action?: () => void, label?: string, icon?: string) {
