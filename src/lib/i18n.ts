@@ -99,7 +99,7 @@ const ru = {
   syncSignedOut: 'Войдите, чтобы синхронизировать телефон и компьютер',
   syncing: 'Синхронизация…', synced: 'Синхронизировано', offline: 'Офлайн — изменения сохранятся', syncError: 'Ошибка синхронизации',
   storageFail: 'Хранилище браузера недоступно — данные не сохранятся',
-  appTitle: 'Okto — планер, задачи и фокус',
+  appTitle: 'Okto',
 };
 
 const en: typeof ru = {
@@ -186,7 +186,7 @@ const en: typeof ru = {
   syncSignedOut: 'Sign in to sync your phone and computer',
   syncing: 'Syncing…', synced: 'Synced', offline: 'Offline — changes will be saved', syncError: 'Sync error',
   storageFail: 'Browser storage unavailable — data will not be saved',
-  appTitle: 'Okto — planner, tasks & focus',
+  appTitle: 'Okto',
 };
 
 export const DICT: Record<Lang, typeof ru> = { ru, en };
