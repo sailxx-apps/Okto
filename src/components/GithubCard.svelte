@@ -6,8 +6,7 @@
   import { cleanLogin, loadContributions, type Contributions } from '../lib/github';
   import { fmtShortDay } from '../lib/i18n';
 
-  /** `look`: the card's colour — the default dark one, a custom tint, or plain (theme surface). */
-  let { disabled = false, look = 'dark' }: { disabled?: boolean; look?: 'dark' | 'tint' | 'plain' } = $props();
+  let { disabled = false }: { disabled?: boolean } = $props();
   const user = $derived(store.data.settings.github);
   let data = $state<Contributions | null>(null);
   let status = $state<'idle' | 'loading' | 'error'>('idle');
@@ -33,16 +32,16 @@
   }
 </script>
 
-<div class="gh {look}">
-  <div class="top">
-    <span class="chip"><Icon name="github" size={17} /></span>
-    <span class="ttl">{user || store.t('bGithub')}</span>
+<div class="gh">
+  <div class="widget-heading">
+    <span class="widget-badge"><Icon name="github" size={15} /></span>
+    <span class="widget-title">{user || store.t('bGithub')}</span>
   </div>
 
   {#if !user}
     <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
     <form class="link" onsubmit={link} onclick={(e) => e.stopPropagation()} onpointerdown={(e) => e.stopPropagation()}>
-      <input type="text" bind:value={draft} {disabled} placeholder={store.t('ghUserPh')} autocapitalize="none" autocomplete="off" spellcheck="false" aria-invalid={bad} />
+      <input type="text" bind:value={draft} {disabled} placeholder={store.t('ghUserPh')} aria-label={store.t('ghUserPh')} autocapitalize="none" autocomplete="off" spellcheck="false" aria-invalid={bad} />
       <button type="submit" {disabled}>{store.t('ghLink')}</button>
     </form>
     <span class="meta">{bad ? store.t('ghBad') : store.t('ghHint')}</span>
@@ -58,21 +57,15 @@
 </div>
 
 <style>
-  .dark { --hm-ink: #3fb950; --hm-ghost: rgb(255 255 255 / 7%); --hm-dim: rgb(255 255 255 / 62%); --hm-bg: #0d1117; --btn: #3fb950; --btn-ink: #0d1117; }
-  .tint { --hm-ink: var(--t); --hm-ghost: var(--tg); --hm-dim: var(--td); --hm-bg: transparent; --btn: var(--t); --btn-ink: var(--bc); }
-  .plain { --btn: var(--ink); --btn-ink: var(--bg); }
-  .gh { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .top { display: flex; align-items: center; gap: 10px; max-width: 100%; }
-  .chip { display: none; }
-  .chip :global(svg) { stroke-width: 2; }
-  .ttl { font-size: 16px; font-weight: 700; letter-spacing: -.01em; color: var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .gh { --hm-ink: var(--widget-accent, var(--t)); --hm-ghost: var(--tg); --hm-dim: var(--td); --hm-bg: transparent; width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-y: auto; }
   .meta { font-size: 13px; color: var(--td); max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
-  .top + .meta:not(:last-child) { white-space: nowrap; }
-  .map { flex: 1; min-height: 0; width: 100%; margin-top: 4px; }
-  .link { display: flex; gap: 8px; width: 100%; max-width: 360px; margin-top: 6px; }
+  .widget-heading + .meta:not(:last-child) { white-space: nowrap; }
+  .map { flex: 1; min-height: 0; width: 100%; margin-top: 4px; overflow: hidden; }
+  .link { display: flex; flex: none; gap: 8px; width: 100%; max-width: 360px; margin-top: 6px; }
   .link input { flex: 1; min-width: 0; height: 38px; padding: 0 12px; border-radius: 12px; color: var(--t); background: color-mix(in srgb, var(--t) 10%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--t) 16%, transparent); }
   .link input::placeholder { color: var(--td); }
   .link input[aria-invalid='true'] { box-shadow: inset 0 0 0 1.5px #ff6b6b; }
-  .link button, .retry { height: 38px; padding: 0 16px; border-radius: 12px; font-weight: 600; color: var(--btn-ink); background: var(--btn); }
+  .link button, .retry { height: 38px; padding: 0 12px; border-radius: 12px; font-weight: 600; color: var(--on-primary); background: var(--primary); }
   .retry { height: 32px; margin-top: 4px; }
+  @container (max-width: 180px) { .link { flex-direction: column; } .link input { flex: none; width: 100%; } }
 </style>

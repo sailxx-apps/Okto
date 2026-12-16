@@ -16,7 +16,9 @@
   import { isDoneOn } from '../lib/recurrence';
   import { currentProblem, leetcodeTasks, problemUrl } from '../lib/leetcode';
   import { dayScore, fmtMoney, habitsOn, monthTotals, ratio } from '../lib/life';
-  import { blockSize, COLORS, DEFAULT_DASHBOARD, GRID_MAX_H, GRID_PHONE_W, isPhoneGrid, phoneDefault, PRIORITY_COLORS, type Block, type BlockType } from '../lib/model';
+  import { blockSize, DEFAULT_DASHBOARD, GRID_MAX_H, GRID_PHONE_W, isPhoneGrid, phoneDefault, PRIORITY_COLORS, type Block, type BlockType } from '../lib/model';
+
+  const WIDGET_COLORS = ['#7aa7ef', '#80c6d4', '#78c6aa', '#aac785', '#ebc17a', '#e7a084', '#db92aa', '#b5a0e3', '#a0a9bc'];
 
   let editing = $state(false);
   let adding = $state(false);
@@ -42,6 +44,7 @@
   const activity = $derived(activityByDay(store.tasks, store.sessions));
   const best = $derived(bestStreak(activity.keys()));
   const next = $derived(nextUp(store.tasks, store.now));
+  const leetcodeProblem = $derived(currentProblem(leetcodeTasks(store.tasks)));
   const todayTimed = $derived(dayTasks(store.tasks, store.today).filter((i) => i.task.start).sort((a, b) => toMin(a.task.start!) - toMin(b.task.start!)));
   // Today's checklist: open tasks first, timed ones by start.
   const todayList = $derived(dayTasks(store.tasks, store.today).sort((a, b) =>
@@ -102,6 +105,7 @@
   const W = 300, H = 100;
   const prodPts = $derived(prod.series.map((n, k) => [(k / Math.max(1, prod.series.length - 1)) * W, H - (n / 100) * H] as const));
   const prodLine = $derived(prodPts.map(([x, y], k) => `${k ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join(' '));
+  const prodArea = $derived(`${prodLine} L${W} ${H} L0 ${H} Z`);
 
   /* ---------- goal ---------- */
   let goalOpen = $state(false);
@@ -116,7 +120,6 @@
   /* ---------- day score ---------- */
   const score = $derived(dayScore({ tasksDone: tasks.done, tasksTotal: tasks.total, focusMin: todayFocus.minutes, habitsDone, habitsTotal: habitsTotal, water: health.water, waterGoal: s.waterGoal }));
   const scoreState = $derived((score < 25 ? 'dayS0' : score < 50 ? 'dayS1' : score < 75 ? 'dayS2' : 'dayS3') as 'dayS0' | 'dayS1' | 'dayS2' | 'dayS3');
-  const SCALE = ['#f3b4bd', '#dcdce1', '#b9cbf5', '#a9e0c4'];
   const keyOf = (b: Block) => (b.type === 'counter' ? `counter:${b.counterId}` : b.type);
   const LABEL: Record<Exclude<BlockType, 'counter'>, 'bTasks' | 'bFocus' | 'bStreak' | 'bNext' | 'bGithub' | 'bLeetcode' | 'bHabits' | 'bHealth' | 'bFinance' | 'dayScore' | 'bProd' | 'bGoal' | 'bLeetStats'> = { tasks: 'bTasks', focus: 'bFocus', streak: 'bStreak', next: 'bNext', github: 'bGithub', leetcode: 'bLeetcode', habits: 'bHabits', health: 'bHealth', finance: 'bFinance', score: 'dayScore', productivity: 'bProd', goal: 'bGoal', leetstats: 'bLeetStats' };
 
@@ -142,22 +145,14 @@
     }));
   }
   const painted = $derived(blocks.find((b) => keyOf(b) === painting) ?? null);
-  function cardTint(block: Block) {
-    return block.tint === 'none' ? undefined : block.tint;
-  }
-
-  function inkOnTint(hex: string) {
-    const [r, g, b] = [1, 3, 5].map((offset) => {
-      const channel = parseInt(hex.slice(offset, offset + 2), 16) / 255;
-      return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-    });
-    // Above this luminance, black has greater WCAG contrast than white.
-    return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.179 ? '#000' : '#fff';
-  }
-
   /** Без `tint` карточка возвращает стандартный цвет. */
   function paint(b: Block, tint?: string) {
-    setBlocks(blocks.map((x) => { if (keyOf(x) !== keyOf(b)) return x; const { tint: _, ...rest } = x; return tint ? { ...rest, tint } : rest; }));
+    const dashboard = s.dashboard.map((x) => {
+      if (keyOf(x) !== keyOf(b)) return x;
+      const { tint: _, ...rest } = x;
+      return tint ? { ...rest, tint } : rest;
+    });
+    store.updateSettings({ dashboard });
   }
   function remove(b: Block) { setBlocks(blocks.filter((x) => keyOf(x) !== keyOf(b))); }
   const available = $derived([
@@ -174,8 +169,7 @@
     if (b.type === 'leetstats') { if (s.leetcodeUser) window.open(`https://leetcode.com/u/${s.leetcodeUser}`, '_blank', 'noopener'); return; }
     if (b.type === 'github') { if (s.github) window.open(`https://github.com/${s.github}`, '_blank', 'noopener'); return; }
     if (b.type === 'leetcode') {
-      const cur = currentProblem(leetcodeTasks(store.tasks));
-      const url = cur && problemUrl(cur);
+      const url = leetcodeProblem && problemUrl(leetcodeProblem);
       if (url) window.open(url, '_blank', 'noopener');
       return;
     }
@@ -255,11 +249,11 @@
 {/snippet}
 
 {#snippet head(icon: string, label: string)}
-  <span class="hd"><span class="chip"><Icon name={icon} size={15} /></span><span class="ttl">{label}</span></span>
+  <span class="hd widget-heading"><span class="chip widget-badge"><Icon name={icon} size={15} /></span><span class="ttl widget-title">{label}</span></span>
 {/snippet}
 
 {#snippet value(big: string, unit: string, delay: number)}
-  <span class="read"><Digits class="big" text={big} {delay} />{#if unit}<em>{unit}</em>{/if}</span>
+  <span class="read" style:--chars={big.length}><Digits class="big" text={big} {delay} />{#if unit}<em>{unit}</em>{/if}</span>
 {/snippet}
 
 <div class="page home">
@@ -279,7 +273,7 @@
     {#each PERIODS as [key, label]}
       <button type="button" role="tab" aria-selected={period === key} onclick={() => (period = key)}>{store.t(label)}</button>
     {/each}
-    <button type="button" class="edit-btn" class:on={editing} onclick={() => (editing = !editing)}>{editing ? store.t('done') : store.t('customize')}</button>
+    <button type="button" class="edit-btn" class:on={editing} aria-pressed={editing} onclick={() => (editing = !editing)}>{editing ? store.t('done') : store.t('customize')}</button>
   </div>
 
   {#if editing}<p class="edit-hint">{store.t('editHint')}</p>{/if}
@@ -287,15 +281,23 @@
   <div class="blocks" class:editing bind:this={gridEl} style:--cols={cols} style:--row="{ROW}px" style:--gap="{GAP}px">
     {#each shown as b, i (keyOf(b))}
       {@const counter = b.type === 'counter' ? store.data.counters[b.counterId!] : null}
+      {@const marker = b.tint === 'none' ? undefined : b.tint || counter?.color}
       {@const sz = span(b)}
-      {@const tint = cardTint(b)}
+      {@const interactive = !editing && b.type !== 'score' && b.type !== 'productivity'
+        && (b.type !== 'github' || !!s.github) && (b.type !== 'leetstats' || !!s.leetcodeUser)
+        && (b.type !== 'leetcode' || !!leetcodeProblem)}
       <!-- svelte-ignore a11y_no_static_element_interactions -->
-      <div class="blk" class:dragging={dragKey === keyOf(b)} class:resizing={resizing === keyOf(b)} data-key={keyOf(b)}
+      <div class="blk" class:dragging={dragKey === keyOf(b)} class:resizing={resizing === keyOf(b)} data-key={keyOf(b)} data-rows={sz.h}
         style:grid-column="span {sz.w}" style:grid-row="span {sz.h}"
         onpointerdown={(e) => dragDown(e, b)} onpointermove={dragMove} onpointerup={gestureUp} onpointercancel={gestureUp}>
-        <div class="cell {b.type}" class:short={sz.h === 1 && b.type !== 'github' && b.type !== 'leetcode' && b.type !== 'leetstats'} class:acc={!!tint} class:tint={!!tint} role="button" tabindex="0" aria-disabled={editing}
-          style:--cc={counter?.color} style:--bc={tint} style:--tint-ink={tint ? inkOnTint(tint) : undefined}
-          onclick={() => open(b)} onkeydown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) open(b); }}>
+        <!-- svelte-ignore a11y_no_noninteractive_tabindex (Only widgets with a button role receive a tab stop.) -->
+        <div class="cell widget-glass {b.type}" class:colored={!!marker} role={interactive ? 'button' : undefined} tabindex={interactive ? 0 : undefined}
+          style:--marker={marker}
+          onclick={() => open(b)} onkeydown={(e) => {
+            if (!interactive || e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+            e.preventDefault();
+            open(b);
+          }}>
 
           {#if b.type === 'tasks'}
             <div class="tk">
@@ -329,7 +331,7 @@
             </div>
 
           {:else if b.type === 'github'}
-            <GithubCard disabled={editing} look={tint ? 'tint' : 'plain'} />
+            <GithubCard disabled={editing} />
 
           {:else if b.type === 'leetstats'}
             <LeetStatsCard disabled={editing} />
@@ -339,27 +341,27 @@
 
           {:else if b.type === 'score'}
             <div class="sc">
-              {@render head('check', store.t('dayScore'))}
-              <span class="read"><Digits class="big" text={String(score)} delay={i * 90} /></span>
+              {@render head('scale', store.t('dayScore'))}
+              {@render value(String(score), '/ 100', i * 90)}
               <span class="meta">{store.t(scoreState)}</span>
-              <div class="scale" aria-hidden="true">
-                <div class="scale-bar">{#each SCALE as c}<i style:background={c}></i>{/each}<b style:left="{score}%"></b></div>
-                <div class="scale-lbl"><span>0</span><span>25</span><span>50</span><span>75</span></div>
-              </div>
+              <div class="score-track" style:--score="{score}%" aria-hidden="true"><i></i></div>
+              <div class="score-ticks" aria-hidden="true"><span>0</span><span>25</span><span>50</span><span>75</span><span>100</span></div>
             </div>
 
           {:else if b.type === 'productivity'}
             <div class="pr">
               {@render head('check', store.t('bProd'))}
-              <span class="sub">{store.t('prodSub')(prodDays.length)}</span>
+              <span class="prod-legend"><span class="sub">{store.t('prodSub')(prodDays.length)}</span><b title={store.t('prodAvg')(`${prod.avg}%`)}>{prod.avg}%</b></span>
               <div class="chart" aria-hidden="true">
                 <div class="yl"><span>100%</span><span>50%</span><span>0%</span></div>
                 <div class="plot">
-                  <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none">
-                    <path class="grid" d="M0 {H / 2}H{W}M0 {H}H{W}" />
-                    <path class="ln" d={prodLine} />
-                  </svg>
-                  {#if prodPts.length}<i class="dot" style:left="{(prodPts[prodPts.length - 1][0] / W) * 100}%" style:top="{prodPts[prodPts.length - 1][1]}%"></i>{/if}
+                    <svg viewBox="0 0 {W} {H}" preserveAspectRatio="none">
+                      <defs><linearGradient id="prg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".22" /><stop offset="1" stop-color="currentColor" stop-opacity="0" /></linearGradient></defs>
+                      <path class="grid" d="M0 0H{W}M0 {H / 2}H{W}M0 {H}H{W}" />
+                      <path class="area" d={prodArea} fill="url(#prg)" />
+                      <path class="ln" d={prodLine} />
+                    </svg>
+                    {#if prodPts.length}<i class="dot" style:left="{(prodPts[prodPts.length - 1][0] / W) * 100}%" style:top="{prodPts[prodPts.length - 1][1]}%"></i>{/if}
                 </div>
               </div>
             </div>
@@ -376,7 +378,7 @@
 
           {:else if b.type === 'finance'}
             {@render head('wallet', store.t('fSpent'))}
-            <span class="read"><Digits class="big" text={fmtMoney(money.spent, store.lang)} delay={i * 90} /><em>{store.t('fCurrency')}</em></span>
+            {@render value(fmtMoney(money.spent, store.lang), store.t('fCurrency'), i * 90)}
             <div class="duo">
               {#if s.budget > 0}
                 <span><small>{store.t('limitLbl')}</small><b>{cash(s.budget)}</b></span>
@@ -388,16 +390,13 @@
 
           {:else if b.type === 'habits'}
             {@render head('habit', store.t('bHabits'))}
-            <span class="read"><Digits class="big" text={`${habitsDone}/${habitsTotal}`} delay={i * 90} /></span>
-            {#if habitsTotal}
-              {@render bar(lit(ratio(habitsDone, habitsTotal)))}
-            {:else}
-              <span class="meta">{store.t('habitNone')}</span>
-            {/if}
+            {@render value(`${habitsDone}/${habitsTotal}`, '', i * 90)}
+            {@render bar(lit(ratio(habitsDone, habitsTotal)))}
+            <span class="meta">{habitsTotal ? store.t('habitsOf')(habitsDone, habitsTotal) : store.t('habitNone')}</span>
 
           {:else if b.type === 'health'}
             {@render head('drop', store.t('hWater'))}
-            <span class="read"><Digits class="big" text={String(health.water)} delay={i * 90} /><em>/{s.waterGoal}</em></span>
+            {@render value(String(health.water), `/${s.waterGoal}`, i * 90)}
             {@render bar(lit(ratio(health.water, s.waterGoal)))}
             <span class="meta">{health.sleep ? `${store.t('hSleep')}: ${health.sleep} ${store.t('hHours')}` : store.t('hGlasses')}</span>
 
@@ -409,6 +408,9 @@
                 <span><small>{store.t('setsLbl')}</small><b>{todayFocus.count}</b></span>
                 <span class="end"><small>{store.t('goalLbl')}</small><b>{focusGoalHm.big} {focusGoalHm.unit}</b></span>
               </div>
+              {#if s.focusGoal > 0}
+                <span class="focus-target">{@render bar(lit(ratio(todayFocus.minutes, s.focusGoal)))}</span>
+              {/if}
             {:else}<span class="meta">{tile.focus.meta}</span>{/if}
 
           {:else if b.type === 'streak'}
@@ -419,11 +421,11 @@
           {:else if b.type === 'next'}
             {@render head('clock', store.t('bNext'))}
             {#if next}
-              <span class="read nxt"><Digits class="big" text={next.task.start ?? '--:--'} delay={i * 90} />
+              <span class="read nxt" style:--chars={5}><Digits class="big" text={next.task.start ?? '--:--'} delay={i * 90} />
                 <span class="nt"><b>{next.task.title}</b><small>{next.date === store.today ? store.t('today') : dayLabel(next.date)} · {store.listOf(next.task)?.name}</small></span>
               </span>
             {:else}
-              <span class="read"><Digits class="big dim" text="--:--" delay={i * 90} /><span class="nt"><small>{store.t('nothingNext')}</small></span></span>
+              <span class="read nxt" style:--chars={5}><Digits class="big dim" text="--:--" delay={i * 90} /><span class="nt"><small>{store.t('nothingNext')}</small></span></span>
             {/if}
             {#if todayTimed.length}
               <div class="line" aria-hidden="true">
@@ -438,7 +440,7 @@
 
           {:else if counter}
             {@render head('plus', counter.name || store.t('counter'))}
-            <span class="read"><Digits class="big" text={String(counter.count)} delay={i * 90} /><em>/{counter.target}</em></span>
+            {@render value(String(counter.count), `/${counter.target}`, i * 90)}
             {@render bar(lit(counter.count / counter.target))}
           {/if}
         </div>
@@ -468,11 +470,14 @@
       <div class="avail">
         {#each available as b (keyOf(b))}
           {@const c = b.counterId ? store.data.counters[b.counterId] : null}
-          <form method="dialog"><button class="avail-row" onclick={() => setBlocks([...blocks, b])}>
+          <button type="button" class="avail-row" onclick={(e) => {
+            setBlocks([...blocks, b]);
+            e.currentTarget.closest('dialog')?.close();
+          }}>
             <span class="dot" style:--c={c ? c.color : 'var(--ink)'}></span>
             <span>{c ? `${store.t('bCounter')}: ${c.name || store.t('counter')}` : store.t(LABEL[b.type as Exclude<BlockType, 'counter'>])}</span>
             <Icon name="plus" size={18} />
-          </button></form>
+          </button>
         {/each}
       </div>
     {:else}
@@ -484,15 +489,15 @@
 {#if painted}
   <Sheet title={store.t('cardColor')} onclose={() => (painting = null)}>
     <div class="swatches">
-      <button type="button" class="sw plain" class:on={painted.tint === 'none'} aria-label={store.t('cardPlain')} title={store.t('cardPlain')} onclick={() => paint(painted, 'none')}></button>
-      {#each COLORS as c}
-        <button type="button" class="sw" class:on={painted.tint?.toLowerCase() === c} style:--c={c} aria-label={c} onclick={() => paint(painted, c)}></button>
+      <button type="button" class="sw plain" aria-pressed={painted.tint === 'none'} aria-label={store.t('cardPlain')} title={store.t('cardPlain')} onclick={() => paint(painted, 'none')}></button>
+      {#each WIDGET_COLORS as c}
+        <button type="button" class="sw" aria-pressed={painted.tint?.toLowerCase() === c} style:--c={c} aria-label={c} title={c} onclick={() => paint(painted, c)}></button>
       {/each}
-      <label class="sw custom" class:on={!!painted.tint && painted.tint !== 'none' && !COLORS.includes(painted.tint.toLowerCase())} title={store.t('cardCustom')}>
-        <input type="color" value={cardTint(painted) ?? '#0090ff'} aria-label={store.t('cardCustom')} onchange={(e) => paint(painted, e.currentTarget.value)} />
+      <label class="sw custom" class:on={!!painted.tint && painted.tint !== 'none' && !WIDGET_COLORS.includes(painted.tint.toLowerCase())} title={store.t('cardCustom')}>
+        <input type="color" value={painted.tint && painted.tint !== 'none' ? painted.tint : WIDGET_COLORS[0]} aria-label={store.t('cardCustom')} onchange={(e) => paint(painted, e.currentTarget.value)} />
       </label>
     </div>
-    <button type="button" class="reset-tint" onclick={() => paint(painted)}>{store.t('cardDefault')}</button>
+    <button type="button" class="reset-tint" aria-pressed={!painted.tint} onclick={() => paint(painted)}>{store.t('cardDefault')}</button>
   </Sheet>
 {/if}
 
@@ -539,80 +544,92 @@
 
   /* Shared dashboard grid. */
   .blocks {
-    --t: var(--ink); --td: var(--muted); --tg: color-mix(in srgb, var(--ink) 12%, transparent);
+    --t: var(--ink); --td: color-mix(in srgb, var(--ink) 18%, var(--muted)); --tg: color-mix(in srgb, var(--ink) 16%, transparent);
     display: grid; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-auto-rows: var(--row);
     grid-auto-flow: row dense; gap: var(--gap); margin-top: 18px;
   }
   @media (max-width: 899px) { .blocks { margin-top: 12px; } }
-  .blk { position: relative; min-width: 0; min-height: 0; }
+  .blk { position: relative; min-width: 0; min-height: 0; container: widget-frame / size; }
 
-  /* Cards: quiet surfaces — white on light themes, a step lighter than the page on dark ones. */
   .cell {
+    --inset: 12px;
+    --inset-y: var(--inset);
+    --widget-chip: color-mix(in srgb, var(--t) 16%, transparent);
     container-type: size; position: relative;
-    width: 100%; height: 100%; padding: 14px 16px;
-    display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; cursor: pointer; overflow: hidden;
-    background: color-mix(in srgb, var(--bg) 30%, #fff); color: var(--t);
-    border-radius: 24px;
-    box-shadow: 0 0 0 1px var(--line), 0 12px 26px -20px rgb(0 0 0 / 30%);
+    width: 100%; height: 100%; padding: var(--inset-y) var(--inset);
+    display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.9cqh, 9px);
+    color: var(--t); text-align: left; border-radius: 23px; overflow: hidden;
     transition: box-shadow 150ms ease, transform 150ms var(--ease);
   }
-  :global(:root[data-tone='dark']) .cell { background: color-mix(in srgb, var(--bg) 90%, #fff); }
-  .cell:hover { box-shadow: 0 0 0 1px var(--key-edge), 0 14px 28px -20px rgb(0 0 0 / 38%); }
-  .cell:active { transform: scale(.992); }
-  .cell.acc.tint {
-    --t: var(--tint-ink); --td: var(--t); --tg: color-mix(in srgb, var(--t) 22%, transparent);
-    background: var(--bc);
+  .cell.colored {
+    --widget-accent: color-mix(in srgb, var(--marker) 54%, var(--t));
+    --widget-chip: color-mix(in srgb, var(--widget-accent) 22%, transparent);
+    isolation: isolate;
   }
-  .cell.short { padding-block: 7px; gap: 2px; }
-  .short .sc, .short .pr, .short .tk-stats { gap: 2px; }
-  .short .chip { width: 18px; height: 18px; }
-  .short .chip :global(svg) { width: 12px; height: 12px; }
-  .short .read :global(.big) { font-size: 19px; }
-  .short .goal-t { margin-top: 0; }
-  .short .gp, .short .yl, .short .nt small { display: none; }
-  .short .nxt { flex-wrap: nowrap; gap: 6px; align-items: baseline; }
-  .short .nt { padding-bottom: 0; }
-  .short .nt b { font-size: 12px; -webkit-line-clamp: 1; line-clamp: 1; }
-
-  /* No unlit LCD segments behind the figures. */
+  .cell.colored::before {
+    content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+    background: radial-gradient(ellipse at top left, color-mix(in srgb, var(--marker) 22%, transparent), transparent 76%);
+  }
+  @container widget-frame (min-width: 260px) { .cell { --inset: 16px; } }
+  @container widget-frame (min-width: 480px) { .cell { --inset: 19px; border-radius: 27px; } }
+  .cell[role='button'] { cursor: pointer; }
+  .cell[role='button']:hover { box-shadow: var(--glass-edge), inset 0 0 0 1px var(--tg), var(--glass-lift); }
+  .cell[role='button']:active { transform: translateY(1px); }
+  .cell:focus-visible { outline: 2px solid var(--ink); outline-offset: -3px; }
   .cell :global(.digits .ghost) { display: none; }
 
-  /* A small round icon and a quiet caption, then the figure. */
-  .hd { display: flex; align-items: center; gap: 7px; min-width: 0; max-width: 100%; }
-  .chip { display: grid; place-items: center; flex: 0 0 auto; width: 24px; height: 24px; border-radius: 50%; background: color-mix(in srgb, var(--t) 6%, transparent); color: var(--td); }
-  .chip :global(svg) { width: 14px; height: 14px; }
-  .ttl { font-size: 13px; font-weight: 600; color: var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-  .sub { flex: 0 0 auto; margin: 0; font-size: 11.5px; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
-  .read { display: flex; align-items: baseline; gap: 6px; min-width: 0; margin-top: auto; }
-  .read :global(.big) { font-size: clamp(22px, min(14cqi, 30cqh), 40px); font-weight: 600; letter-spacing: -.04em; line-height: 1; }
-  .finance .read :global(.big) { font-size: clamp(16px, min(10cqi, 30cqh), 40px); }
+  .sub, .meta { flex-shrink: 0; font-size: clamp(10px, 4cqi, 12px); color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .meta { font-weight: 500; }
+  .read { display: flex; align-items: baseline; gap: 5px; width: 100%; min-width: 0; margin-top: auto; }
+  .read :global(.big) {
+    font: 600 min(clamp(22px, min(16cqi, 30cqh), 56px), calc(100cqi / max(4, var(--chars, 5)) * 1.31))/1.04 var(--mono);
+    letter-spacing: -.065em;
+  }
   .read :global(.big.dim) { color: var(--td); }
-  .read em { font-style: normal; font-size: clamp(11px, 8cqi, 14px); font-weight: 600; color: var(--td); white-space: nowrap; }
-  .meta { font-size: 12px; font-weight: 500; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .read em { font: 500 clamp(9px, 4.3cqi, 13px) var(--mono); color: var(--td); white-space: nowrap; }
 
-  .segs { display: flex; flex: 0 0 4px; gap: 2px; width: 100%; margin: 5px 0 2px; }
+  .segs { display: flex; flex: none; gap: 2px; width: 100%; height: 4px; }
   .segs i { flex: 1; border-radius: 99px; background: var(--tg); transition: background-color 300ms ease; }
-  .segs i.on { background: var(--t); }
+  .segs i.on { background: var(--widget-accent, var(--t)); }
 
-  /* Day score: figure, state and a four-step scale with a marker */
-  .sc { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; height: 100%; min-height: 0; }
-  .scale { width: 100%; margin-top: 8px; }
-  .scale-bar { position: relative; display: flex; gap: 4px; height: 6px; }
-  .scale-bar i { flex: 1; border-radius: 99px; }
-  .scale-bar b { position: absolute; top: -7px; width: 0; height: 0; margin-left: -4px; border-inline: 4px solid transparent; border-top: 5px solid var(--t); }
-  .scale-lbl { display: flex; margin-top: 4px; }
-  .scale-lbl span { flex: 1; font: 500 10px var(--mono); color: var(--td); }
-  @container (max-height: 120px) { .scale { display: none; } }
+  .sc {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas: 'title title' 'value status' 'track track' 'ticks ticks';
+    align-content: space-between; align-items: center;
+    gap: 3px 12px; width: 100%; height: 100%; min-height: 0;
+  }
+  .sc .hd { grid-area: title; }
+  .sc .read { grid-area: value; width: auto; margin: 0; }
+  .sc .meta { grid-area: status; justify-self: end; }
+  .score-track, .score-track i {
+    --segment: 5%;
+    background: repeating-linear-gradient(to right, var(--level) 0 calc(var(--segment) - 2px), transparent calc(var(--segment) - 2px) var(--segment));
+    height: 6px; border-radius: 2px;
+  }
+  .score-track { --level: var(--tg); grid-area: track; overflow: hidden; }
+  .score-track i { --level: var(--widget-accent, var(--t)); display: block; clip-path: inset(0 calc(100% - var(--score)) 0 0); }
+  .score-ticks { grid-area: ticks; display: flex; justify-content: space-between; font: 500 9px/1.1 var(--mono); color: var(--td); }
+  @container widget-frame (min-width: 540px) {
+    .sc {
+      grid-template-areas: 'title title' 'value track' 'status .';
+      grid-template-rows: auto 1fr auto;
+      column-gap: 22px;
+    }
+    .sc .meta { justify-self: start; }
+    .score-ticks { grid-area: track; transform: translateY(calc(50% + 6px)); }
+  }
 
   /* Productivity: a line over the last two weeks */
-  .pr { display: flex; flex-direction: column; gap: 5px; width: 100%; height: 100%; min-height: 0; color: var(--t); }
-  .chart { flex: 1; min-height: 0; display: flex; gap: 8px; margin: 6px 4px 4px 0; }
-  .yl { display: flex; flex-direction: column; justify-content: space-between; font: 500 9.5px var(--mono); color: var(--td); }
+  .pr { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; min-height: 0; color: var(--t); }
+  .chart { flex: 1; min-height: 0; display: flex; gap: 8px; margin-top: 3px; padding: 8px; }
+  .yl { display: flex; flex-direction: column; justify-content: space-between; font: 500 9.5px/1 var(--mono); color: var(--td); }
   .plot { position: relative; flex: 1; min-width: 0; }
   .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .plot .grid { stroke: var(--tg); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
   .plot .ln { fill: none; stroke: var(--t); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
-  .plot .dot { position: absolute; width: 5px; height: 5px; border-radius: 50%; background: var(--t); transform: translate(-50%, -50%); }
+  .plot .area { stroke: none; }
+  .plot .dot { position: absolute; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; background: var(--t); }
 
   /* Goal */
   .goal-t { flex: 0 0 auto; font-size: 15px; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
@@ -623,14 +640,15 @@
   .gp b { font: 600 11px var(--mono); color: var(--td); }
 
   /* Two small figures along the bottom: label above, value below */
-  .duo { display: flex; justify-content: space-between; gap: 10px; width: 100%; margin-top: 6px; }
+  .duo { display: flex; justify-content: space-between; gap: 6px; width: 100%; margin-top: 2px; }
   .duo span { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
   .duo .end { align-items: flex-end; }
+  .duo small, .duo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .duo small { font-size: 10.5px; color: var(--td); }
-  .duo b { font-size: 13px; font-weight: 600; color: var(--t); white-space: nowrap; }
+  .duo b { font: 600 clamp(10px, 4.5cqi, 13px) var(--mono); color: var(--t); }
 
   /* Up next: time and title, plus the day strip when there is room */
-  .nxt { align-items: flex-end; gap: 14px; width: 100%; }
+  .nxt { align-items: flex-end; gap: clamp(6px, 4cqi, 16px); }
   .nt { display: flex; flex-direction: column; gap: 3px; min-width: 0; padding-bottom: 2px; }
   .nt b { font-family: var(--sans); font-size: 17px; font-weight: 700; line-height: 1.25; color: var(--t); overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
   .nt small { font-size: 12px; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -643,45 +661,126 @@
   .now { position: absolute; top: 0; width: 2px; height: 18px; margin-left: -1px; background: var(--red); }
 
   /* Tasks: summary, and today's checklist beside it (wide) or under it (tall) */
-  .tk { flex: 1; width: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .tk-stats { min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+  .tk { flex: 1; width: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
+  .tk-stats { min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.9cqh, 9px); }
   .todo { display: none; margin: 0; padding: 0 2px 0 0; list-style: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
-  @container (min-width: 520px) and (min-height: 190px) {
-    .tk { grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr); gap: 22px; }
-    .todo { display: block; padding: 8px 0 0; }
-  }
-  @container (max-width: 519px) and (min-height: 250px) {
+  @container (min-width: 205px) and (max-width: 479px) and (min-height: 148px) {
     .tk { grid-template-rows: auto minmax(0, 1fr); }
-    .todo { display: block; }
+    .todo { display: block; border-top: 1px solid var(--tg); padding-top: 2px; }
+    .tk-stats .read :global(.big) { font-size: 30px; }
   }
-  .todo li { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: 2px 0; padding: 0 8px; border-radius: 12px; }
+  @container (min-width: 480px) and (min-height: 142px) {
+    .tk { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); grid-template-rows: minmax(0, 1fr); gap: 18px; }
+    .todo { display: block; border-top: 0; border-left: 1px solid var(--tg); padding: 0 0 0 12px; }
+  }
+  .todo li { display: flex; align-items: center; gap: 7px; min-height: 33px; padding-inline-end: 6px; border-radius: 9px; border-bottom: 1px solid var(--tg); }
   .todo .empty { color: var(--td); font-size: 14px; }
-  /* Drawn as SVG so the ring stays crisp at any pixel density, even on a gradient card. */
-  .ck { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; color: var(--p); transition: transform 120ms ease; }
+  .ck { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; color: var(--p); transition: transform 120ms ease; }
   .ck:active { transform: scale(.88); }
-  .ck svg { display: block; width: 100%; height: 100%; overflow: visible; }
+  .ck svg { display: block; width: 17px; height: 17px; overflow: visible; }
   .ck .ring { fill: none; stroke: currentColor; stroke-width: 2.2; }
   .ck .fill { fill: currentColor; }
   .ck .tick { fill: none; stroke: var(--ck, var(--bg)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .tt { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 8px 0; text-align: left; color: var(--t); }
-  .tn { flex: 1; min-width: 0; font-size: 15px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tm { flex: 0 0 auto; font-size: 12.5px; font-weight: 600; color: var(--td); font-variant-numeric: tabular-nums; }
+  .tn { flex: 1; min-width: 0; font-size: clamp(12px, 4.5cqi, 14px); font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .tm { flex: none; font: 500 10px var(--mono); color: var(--td); }
   .tt:hover .tn { text-decoration: underline; text-decoration-color: var(--td); text-underline-offset: 3px; }
   /* The next open task stands out from the rest of the list. */
-  .todo li:first-child:not(.done) { background: color-mix(in srgb, var(--t) 7%, transparent); }
+  .todo li:first-child:not(.done, .empty) { background: color-mix(in srgb, var(--t) 6%, transparent); }
   .todo li:first-child:not(.done) .tn { font-weight: 700; }
   .todo li.done .tn { color: var(--td); text-decoration: line-through; }
   .editing .todo { pointer-events: none; }
 
   /* Narrow cards show the reading only */
-  @container (max-width: 150px) {
-    .meta { display: none; }
-    .read { gap: 4px; }
-    .nxt { flex-wrap: wrap; }
-    .nt b { font-size: 13px; }
+  @container (max-width: 104px) { .meta { display: none; } }
+  @container (max-height: 84px) { .meta, .segs, .duo { display: none; } }
+
+  .prod-legend { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-block: 2px; }
+  .prod-legend b { flex: none; font: 600 clamp(14px, 7cqi, 25px)/1 var(--mono); letter-spacing: -.05em; }
+
+  @container (max-width: 135px) {
+    .chip { width: 17px; height: 19px; background: none; }
+    .hd { gap: 4px; }
+    .ttl { font-size: 11px; }
+    .nxt { align-items: flex-start; flex-direction: column; gap: 4px; }
+    .nt { max-width: 100%; }
+    .nt b { font-size: 12px; -webkit-line-clamp: 1; line-clamp: 1; }
+    .nt small { font-size: 10px; }
+    .score-ticks span:nth-child(even) { display: none; }
   }
-  @container (max-height: 95px) { .goal-t { -webkit-line-clamp: 1; line-clamp: 1; } }
-  @container (max-height: 84px) { .meta, .segs, .duo, .pr .sub, .goal .sub { display: none; } }
+
+  [data-rows='2'] .cell { --inset-y: 10px; gap: 4px; }
+  [data-rows='2'] .nt b { font-size: 13px; }
+  [data-rows='2'] .goal-t { margin-top: 0; font-size: 14px; }
+  [data-rows='2'] .duo { margin-top: 0; }
+
+  [data-rows='1'] :is(.cell, .tk-stats, .pr) { justify-content: center; gap: 2px; }
+  [data-rows='1'] .cell { padding-block: 5px; border-radius: 16px; }
+  [data-rows='1'] .hd { min-height: 15px; }
+  [data-rows='1'] .chip { width: 15px; height: 16px; background: none; }
+  [data-rows='1'] .chip :global(svg) { width: 12px; height: 12px; }
+  [data-rows='1'] .read { margin-top: 0; padding-block: 2px; }
+  [data-rows='1'] .read :global(.big) { font-size: min(21px, calc(100cqi / max(4, var(--chars, 5)) * 1.31)); }
+  [data-rows='1'] :is(.meta, .score-track, .score-ticks, .chart, .nt, .gbar),
+  [data-rows='1'] .goal .sub { display: none; }
+  [data-rows='1'] .goal-t { margin-top: 0; -webkit-line-clamp: 1; line-clamp: 1; font-size: 11px; }
+  [data-rows='1'] .gp { margin-top: 0; }
+  [data-rows='1'] .sc { grid-template: 'title' 'value' / minmax(0, 1fr); align-content: center; gap: 2px; }
+  @container widget-frame (min-width: 260px) {
+    [data-rows='1'] .sc { grid-template: 'title value' / max-content minmax(0, 1fr); gap: 12px; }
+  }
+
+  /* Keep the Focus readout and its context together when the tile is wide enough. */
+  .focus-target { display: none; }
+  @container widget-frame (min-width: 220px) {
+    .cell.focus {
+      display: grid;
+      grid-template-columns: minmax(0, max-content) minmax(0, max-content);
+      grid-template-areas: 'title detail' 'time detail';
+      align-content: center;
+      align-items: center;
+      justify-content: start;
+      gap: 2px clamp(14px, 5cqi, 25px);
+    }
+    .focus .hd { grid-area: title; min-height: 16px; }
+    .focus .read { grid-area: time; margin: 0; padding-block: 0; }
+    .focus :is(.duo, .meta) {
+      grid-area: detail;
+      width: auto;
+      margin: 0;
+      border-inline-start: 1px solid var(--tg);
+      padding-inline-start: clamp(11px, 4cqi, 20px);
+    }
+    .focus .duo { display: flex; justify-content: flex-start; gap: clamp(14px, 5cqi, 24px); }
+    .focus .duo .end { align-items: flex-start; }
+    .focus .meta { display: block; }
+  }
+  @container widget-frame (min-width: 460px) {
+    .cell.focus {
+      grid-template-columns: max-content minmax(0, max-content) minmax(0, max-content);
+      grid-template-areas: 'title time detail';
+    }
+    .focus .chip { width: 25px; height: 25px; background: var(--glass-lens); }
+    .focus .chip :global(svg) { width: 15px; height: 15px; }
+    .focus .read :global(.big) { font-size: min(28px, calc(100cqi / max(4, var(--chars, 5)))); }
+  }
+  @container widget-frame (min-width: 620px) {
+    .cell.focus:has(.focus-target) {
+      grid-template-columns: max-content minmax(0, max-content) minmax(0, max-content) minmax(0, 1fr);
+      grid-template-areas: 'title time detail progress';
+    }
+    .focus-target { grid-area: progress; display: block; min-width: 0; }
+    [data-rows='1'] .focus-target .segs { display: flex; }
+    .editing .focus-target { visibility: hidden; }
+  }
+  @container widget-frame (max-width: 399px) {
+    .editing .focus :is(.duo, .meta) { visibility: hidden; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    :is(.cell, .ck, .segs i) { transition: none; }
+    .cell[role='button']:active { transform: none; }
+  }
 
   /* Edit mode */
   .edit-hint { margin: 10px 2px 0; color: var(--muted); font-family: var(--mono); font-size: 12px; letter-spacing: .02em; }
@@ -689,7 +788,7 @@
   .editing .cell { box-shadow: inset 0 0 0 2px var(--key-edge); }
   .editing .blk.dragging .cell, .editing .blk.resizing .cell { box-shadow: inset 0 0 0 2px var(--primary); }
   .editing .blk.dragging { opacity: .7; cursor: grabbing; z-index: 1; }
-  .cell[aria-disabled='true'] { cursor: grab; }
+  .editing .cell { cursor: grab; }
   .rm { position: absolute; top: 8px; right: 8px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--bg); color: var(--red); box-shadow: 0 0 0 1px var(--line); z-index: 2; }
   .paint { position: absolute; top: 8px; right: 40px; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 50%; background: var(--bg); color: var(--ink); box-shadow: 0 0 0 1px var(--line); z-index: 2; }
   .paint:hover { background: var(--ink); color: var(--bg); }
@@ -708,11 +807,10 @@
   .avail-row span:nth-child(2) { flex: 1; }
   .swatches { display: flex; flex-wrap: wrap; gap: 12px; padding: 4px 0 8px; }
   .sw { position: relative; width: 38px; height: 38px; border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 12%); }
-  .sw.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+  .sw:is(.on, [aria-pressed='true'], :focus-visible, :focus-within) { outline: 2px solid var(--ink); outline-offset: 3px; }
   .sw.plain { background: color-mix(in srgb, var(--soft) 78%, var(--bg)); box-shadow: inset 0 0 0 1px var(--line); }
-  .sw.plain.on { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
   .sw input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
-  .sw.custom { background: conic-gradient(#e5484d, #ffb224, #30a46c, #0090ff, #8e4ec6, #e5484d); }
+  .sw.custom { background: conic-gradient(#db92aa, #ebc17a, #78c6aa, #7aa7ef, #b5a0e3, #db92aa); }
   .reset-tint { margin-top: 6px; padding: 8px 0; color: var(--muted); font-size: 14px; }
   .dot { width: 9px; height: 9px; border-radius: 2px; background: var(--c); }
 </style>

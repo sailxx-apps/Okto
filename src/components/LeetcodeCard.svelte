@@ -17,9 +17,9 @@
 </script>
 
 <div class="lc">
-  <div class="top">
-    <span class="chip"><Icon name="flame" size={17} /></span>
-    <span class="ttl">{store.t('bLeetcode')}</span>
+  <div class="widget-heading">
+    <span class="widget-badge"><Icon name="flame" size={15} /></span>
+    <span class="widget-title">{store.t('bLeetcode')}</span>
   </div>
 
   {#if !plan.length}
@@ -45,20 +45,15 @@
 </div>
 
 <style>
-  .lc { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
-  .top { display: flex; align-items: center; gap: 10px; max-width: 100%; }
-  .chip { display: none; }
-  .chip :global(svg) { stroke-width: 2; }
-  .ttl { font-size: 15px; font-weight: 600; letter-spacing: -.01em; color: var(--t); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lc { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-y: auto; }
   .read { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: auto; }
-  .read :global(.big) { font-size: clamp(32px, min(19cqi, 34cqh), 62px); font-weight: 400; letter-spacing: -.04em; line-height: .95; }
+  .read :global(.big) { font: 600 clamp(21px, min(16cqi, 30cqh), 50px)/1.04 var(--mono); letter-spacing: -.065em; }
   .read em { font-style: normal; font-size: 14px; font-weight: 500; color: var(--td); white-space: nowrap; }
   .meta { font-size: 13px; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .segs { display: flex; gap: 4px; width: 100%; max-width: 160px; height: 4px; margin: 4px 0 2px; }
   .segs i { flex: 1; border-radius: 3px; background: var(--tg); transition: background-color 300ms ease; }
   .segs i.on { background: var(--t); }
-  .add { height: 36px; margin-top: auto; padding: 0 16px; border-radius: 12px; font-weight: 600; background: var(--ink); color: var(--bg); }
-  :global(.cell.acc) .add { background: var(--t); color: var(--bc); }
+  .add { flex: none; min-height: 36px; margin-top: auto; padding: 4px 12px; border-radius: 12px; font-weight: 600; background: var(--primary); color: var(--on-primary); }
   .cur { display: none; align-items: center; gap: 10px; width: 100%; min-height: 40px; margin-top: 6px; padding-top: 6px; border-top: 1px solid var(--tg); }
   @container (min-height: 170px) { .cur { display: flex; } }
   .ck { flex: 0 0 auto; width: 24px; height: 24px; padding: 0; color: var(--t); transition: transform 120ms ease; }
@@ -68,5 +63,5 @@
   .tn { flex: 1; min-width: 0; font-size: 15px; font-weight: 500; text-align: left; color: var(--t); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .tn:hover:not(.all) { text-decoration: underline; text-decoration-color: var(--td); text-underline-offset: 3px; }
   .all { color: var(--td); }
-  @container (max-height: 120px) { .ttl, .meta, .segs { display: none; } }
+  @container (max-height: 84px) { .meta, .segs { display: none; } }
 </style>
