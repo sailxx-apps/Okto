@@ -1,21 +1,27 @@
 /* ---------- Shell: casing top, key-row tab bar, desktop key column ---------- */
-/* Liquid glass recipe shared by the bars, chips, segments and cards.
-   Light themes: clear glass tinted by the ink. Dark themes (data-tone, set in App): frosted dark. */
+/* Glass surfaces follow the active theme's casing and key colors. */
 :root {
-  --glass-fill: color-mix(in srgb, var(--ink) 7%, transparent);
+  --glass-solid: color-mix(in srgb, var(--ink) 3%, var(--bg));
+  --glass-fill: linear-gradient(155deg, color-mix(in srgb, var(--key) 88%, transparent), color-mix(in srgb, var(--glass-solid) 82%, transparent));
+  --glass-track: var(--glass-solid);
   --glass-blur: blur(14px) saturate(1.8);
-  --glass-edge: inset 0 1px 1px rgb(255 255 255 / 50%), inset 0 -1px 1px rgb(255 255 255 / 15%), inset 0 0 0 1px color-mix(in srgb, var(--ink) 8%, transparent);
-  --glass-lift: 0 16px 36px -12px rgb(0 0 0 / 50%);
-  --glass-lens: color-mix(in srgb, var(--ink) 20%, transparent);
-  --glass-lens-edge: inset 0 1px 1px rgb(255 255 255 / 60%), 0 4px 10px -4px rgb(0 0 0 / 30%);
+  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 75%), inset 0 0 0 1px color-mix(in srgb, var(--ink) 9%, transparent);
+  --glass-lift: 0 8px 18px -12px color-mix(in srgb, var(--ink) 26%, transparent);
+  --glass-lens: color-mix(in srgb, var(--key) 80%, white);
+  --glass-lens-edge: inset 0 0 0 1px color-mix(in srgb, var(--ink) 14%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 10%, transparent);
+  --glass-chip-strength: 9%;
+  --glass-row-strength: 3%;
 }
 :root[data-tone='dark'] {
   --glass-fill: linear-gradient(160deg, rgb(40 40 46 / 62%), rgb(20 20 24 / 50%));
+  --glass-track: var(--glass-fill);
   --glass-blur: blur(34px) saturate(2) brightness(.9);
   --glass-edge: inset 0 0 0 .5px rgb(255 255 255 / 18%), inset 0 1px 0 rgb(255 255 255 / 25%);
   --glass-lift: 0 20px 40px -14px rgb(0 0 0 / 70%);
   --glass-lens: rgb(255 255 255 / 14%);
   --glass-lens-edge: inset 0 0 0 .5px rgb(255 255 255 / 22%), inset 0 1px 0 rgb(255 255 255 / 25%);
+  --glass-chip-strength: 16%;
+  --glass-row-strength: 6%;
 }
 .side, .widget-glass {
   background: var(--glass-fill);
@@ -32,7 +38,7 @@
 .widget-title { min-width: 0; font-size: clamp(11px, 4.8cqi, 14px); font-weight: 650; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (prefers-reduced-transparency: reduce) {
   .side, .widget-glass {
-    background: color-mix(in srgb, var(--ink) 7%, var(--bg));
+    background: var(--glass-solid);
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
   }
