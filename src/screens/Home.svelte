@@ -25,6 +25,9 @@
   let profile = $state(false);
   let detail = $state<Block | null>(null);
   let painting = $state<string | null>(null);
+  const taskRowHeight = 36;
+  let taskListHeight = $state(0);
+  const visibleTaskRows = $derived(Math.floor(taskListHeight / taskRowHeight));
 
   /* ---------- greeting ---------- */
   const hour = $derived(store.now.getHours());
@@ -307,27 +310,29 @@
                 {#if period === 'today'}{@render bar(lit(tasks.total ? tasks.done / tasks.total : 0))}{/if}
                 <span class="meta">{tile.tasks.meta}</span>
               </div>
-              <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
-              <ul class="todo" aria-label={store.t('todayOf')(tasks.done, tasks.total)} onclick={(e) => e.stopPropagation()}>
-                {#each todayList as it (it.task.id + it.date)}
-                  {@const done = isDoneOn(it.task, it.date)}
-                  <li class:done>
-                    <button type="button" class="ck" style:--p={it.task.priority ? PRIORITY_COLORS[it.task.priority] : 'var(--t)'}
-                      aria-label={store.t('taskDone')} aria-pressed={done} disabled={editing}
-                      onclick={() => store.toggleDone(it.task, it.date)}>
-                      <svg viewBox="0 0 24 24" aria-hidden="true">
-                        {#if done}<circle class="fill" cx="12" cy="12" r="11" /><path class="tick" d="m7.4 12.4 3.2 3.2 6-6.6" />{:else}<circle class="ring" cx="12" cy="12" r="10" />{/if}
-                      </svg>
-                    </button>
-                    <button type="button" class="tt" disabled={editing} onclick={() => store.openTask(it.task, it.date)}>
-                      <span class="tn">{it.task.title || '—'}</span>
-                      {#if it.task.start}<span class="tm">{it.task.start}</span>{/if}
-                    </button>
-                  </li>
-                {:else}
-                  <li class="empty">{store.t('emptyToday')}</li>
-                {/each}
-              </ul>
+              <div class="todo-frame" style:--task-row="{taskRowHeight}px" bind:clientHeight={taskListHeight}>
+                <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+                <ul class="todo" style:block-size="{visibleTaskRows * taskRowHeight}px" aria-label={store.t('todayOf')(tasks.done, tasks.total)} onclick={(e) => e.stopPropagation()}>
+                  {#each todayList as it (it.task.id + it.date)}
+                    {@const done = isDoneOn(it.task, it.date)}
+                    <li class:done>
+                      <button type="button" class="ck" style:--p={it.task.priority ? PRIORITY_COLORS[it.task.priority] : 'var(--t)'}
+                        aria-label={store.t('taskDone')} aria-pressed={done} disabled={editing}
+                        onclick={() => store.toggleDone(it.task, it.date)}>
+                        <svg viewBox="0 0 24 24" aria-hidden="true">
+                          {#if done}<circle class="fill" cx="12" cy="12" r="11" /><path class="tick" d="m7.4 12.4 3.2 3.2 6-6.6" />{:else}<circle class="ring" cx="12" cy="12" r="10" />{/if}
+                        </svg>
+                      </button>
+                      <button type="button" class="tt" disabled={editing} onclick={() => store.openTask(it.task, it.date)}>
+                        <span class="tn">{it.task.title || '—'}</span>
+                        {#if it.task.start}<span class="tm">{it.task.start}</span>{/if}
+                      </button>
+                    </li>
+                  {:else}
+                    <li class="empty">{store.t('emptyToday')}</li>
+                  {/each}
+                </ul>
+              </div>
             </div>
 
           {:else if b.type === 'github'}
@@ -664,17 +669,18 @@
   /* Tasks: summary, and today's checklist beside it (wide) or under it (tall) */
   .tk { flex: 1; width: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 9px; }
   .tk-stats { min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.9cqh, 9px); }
-  .todo { display: none; margin: 0; padding: 0 2px 0 0; list-style: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+  .todo-frame { display: none; min-height: 0; }
+  .todo { margin: 0; padding: 0 2px 0 0; list-style: none; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; }
   @container (min-width: 205px) and (max-width: 479px) and (min-height: 148px) {
     .tk { grid-template-rows: auto minmax(0, 1fr); }
-    .todo { display: block; border-top: 1px solid var(--tg); padding-top: 2px; }
+    .todo-frame { display: block; border-top: 1px solid var(--tg); }
     .tk-stats .read :global(.big) { font-size: 30px; }
   }
   @container (min-width: 480px) and (min-height: 142px) {
     .tk { grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); grid-template-rows: minmax(0, 1fr); gap: 18px; }
-    .todo { display: block; border-top: 0; border-left: 1px solid var(--tg); padding: 0 0 0 12px; }
+    .todo-frame { display: block; border-left: 1px solid var(--tg); padding-inline-start: 12px; }
   }
-  .todo li { display: flex; align-items: center; gap: 7px; min-height: 33px; padding-inline-end: 6px; border-radius: 9px; border-bottom: 1px solid var(--tg); }
+  .todo li { display: flex; align-items: center; gap: 7px; block-size: var(--task-row); padding-inline-end: 6px; border-radius: 9px; border-bottom: 1px solid var(--tg); scroll-snap-align: start; }
   .todo .empty { color: var(--td); font-size: 14px; }
   .ck { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; color: var(--p); transition: transform 120ms ease; }
   .ck:active { transform: scale(.88); }
