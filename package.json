@@ -1,6 +1,6 @@
 {
   "name": "okto",
-  "version": "3.9.6",
+  "version": "3.24.0",
   "private": true,
   "type": "module",
   "scripts": {

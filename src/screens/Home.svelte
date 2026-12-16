@@ -582,11 +582,12 @@
   .meta { font-weight: 500; }
   .read { display: flex; align-items: baseline; gap: 5px; width: 100%; min-width: 0; margin-top: auto; }
   .read :global(.big) {
-    font: 600 min(clamp(22px, min(16cqi, 30cqh), 56px), calc(100cqi / max(4, var(--chars, 5)) * 1.31))/1.04 var(--mono);
-    letter-spacing: -.065em;
+    font: 600 min(clamp(22px, min(16cqi, 30cqh), 56px), calc(100cqi / max(4, var(--chars, 5)) * 1.31))/1.08 var(--sans);
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -.025em;
   }
   .read :global(.big.dim) { color: var(--td); }
-  .read em { font: 500 clamp(9px, 4.3cqi, 13px) var(--mono); color: var(--td); white-space: nowrap; }
+  .read em { font: 600 clamp(10px, 4.3cqi, 14px) var(--sans); font-variant-numeric: tabular-nums; color: var(--td); white-space: nowrap; }
 
   .segs { display: flex; flex: none; gap: 2px; width: 100%; height: 4px; }
   .segs i { flex: 1; border-radius: 99px; background: var(--tg); transition: background-color 300ms ease; }
@@ -609,7 +610,7 @@
   }
   .score-track { --level: var(--tg); grid-area: track; overflow: hidden; }
   .score-track i { --level: var(--widget-accent, var(--t)); display: block; clip-path: inset(0 calc(100% - var(--score)) 0 0); }
-  .score-ticks { grid-area: ticks; display: flex; justify-content: space-between; font: 500 9px/1.1 var(--mono); color: var(--td); }
+  .score-ticks { grid-area: ticks; display: flex; justify-content: space-between; font: 500 10px/1.1 var(--sans); font-variant-numeric: tabular-nums; color: var(--td); }
   @container widget-frame (min-width: 540px) {
     .sc {
       grid-template-areas: 'title title' 'value track' 'status .';
@@ -623,7 +624,7 @@
   /* Productivity: a line over the last two weeks */
   .pr { display: flex; flex-direction: column; gap: 4px; width: 100%; height: 100%; min-height: 0; color: var(--t); }
   .chart { flex: 1; min-height: 0; display: flex; gap: 8px; margin-top: 3px; padding: 8px; }
-  .yl { display: flex; flex-direction: column; justify-content: space-between; font: 500 9.5px/1 var(--mono); color: var(--td); }
+  .yl { display: flex; flex-direction: column; justify-content: space-between; font: 500 10px/1 var(--sans); font-variant-numeric: tabular-nums; color: var(--td); }
   .plot { position: relative; flex: 1; min-width: 0; }
   .plot svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
   .plot .grid { stroke: var(--tg); stroke-width: 1; vector-effect: non-scaling-stroke; fill: none; }
@@ -637,7 +638,7 @@
   .gp { display: flex; align-items: center; gap: 8px; width: 100%; margin-top: auto; }
   .gbar { flex: 1; height: 4px; border-radius: 99px; background: var(--tg); overflow: hidden; }
   .gbar i { display: block; height: 100%; border-radius: inherit; background: var(--t); }
-  .gp b { font: 600 11px var(--mono); color: var(--td); }
+  .gp b { font: 600 11px var(--sans); font-variant-numeric: tabular-nums; color: var(--td); }
 
   /* Two small figures along the bottom: label above, value below */
   .duo { display: flex; justify-content: space-between; gap: 6px; width: 100%; margin-top: 2px; }
@@ -645,7 +646,7 @@
   .duo .end { align-items: flex-end; }
   .duo small, .duo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .duo small { font-size: 10.5px; color: var(--td); }
-  .duo b { font: 600 clamp(10px, 4.5cqi, 13px) var(--mono); color: var(--t); }
+  .duo b { font: 600 clamp(11px, 4.5cqi, 14px) var(--sans); font-variant-numeric: tabular-nums; color: var(--t); }
 
   /* Up next: time and title, plus the day strip when there is room */
   .nxt { align-items: flex-end; gap: clamp(6px, 4cqi, 16px); }
@@ -654,7 +655,7 @@
   .nt small { font-size: 12px; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .line { display: none; position: relative; width: 100%; height: 30px; flex: 0 0 auto; margin-top: 6px; border-top: 1px solid var(--tg); }
   @container (min-height: 150px) and (min-width: 330px) { .line { display: block; } }
-  .hr { position: absolute; top: 18px; transform: translateX(-50%); font-family: var(--mono); font-size: 10px; color: var(--td); }
+  .hr { position: absolute; top: 18px; transform: translateX(-50%); font-family: var(--sans); font-size: 10px; font-variant-numeric: tabular-nums; color: var(--td); }
   .hr:first-child { transform: none; }
   .slot { position: absolute; top: 5px; height: 10px; border-radius: 3px; background: var(--t); }
   .slot.done { opacity: .3; }
@@ -683,7 +684,7 @@
   .ck .tick { fill: none; stroke: var(--ck, var(--bg)); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; }
   .tt { flex: 1; min-width: 0; display: flex; align-items: baseline; gap: 10px; padding: 8px 0; text-align: left; color: var(--t); }
   .tn { flex: 1; min-width: 0; font-size: clamp(12px, 4.5cqi, 14px); font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .tm { flex: none; font: 500 10px var(--mono); color: var(--td); }
+  .tm { flex: none; font: 500 11px var(--sans); font-variant-numeric: tabular-nums; color: var(--td); }
   .tt:hover .tn { text-decoration: underline; text-decoration-color: var(--td); text-underline-offset: 3px; }
   /* The next open task stands out from the rest of the list. */
   .todo li:first-child:not(.done, .empty) { background: color-mix(in srgb, var(--t) 6%, transparent); }
@@ -696,7 +697,7 @@
   @container (max-height: 84px) { .meta, .segs, .duo { display: none; } }
 
   .prod-legend { display: flex; align-items: baseline; justify-content: space-between; gap: 6px; margin-block: 2px; }
-  .prod-legend b { flex: none; font: 600 clamp(14px, 7cqi, 25px)/1 var(--mono); letter-spacing: -.05em; }
+  .prod-legend b { flex: none; font: 600 clamp(14px, 7cqi, 25px)/1 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
 
   @container (max-width: 135px) {
     .chip { width: 17px; height: 19px; background: none; }
