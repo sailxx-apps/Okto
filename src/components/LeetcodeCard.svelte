@@ -47,7 +47,7 @@
 <style>
   .lc { width: 100%; height: 100%; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; overflow-y: auto; }
   .read { display: flex; align-items: baseline; gap: 8px; min-width: 0; margin-top: auto; }
-  .read :global(.big) { font: 600 clamp(21px, min(16cqi, 30cqh), 50px)/1.04 var(--mono); letter-spacing: -.065em; }
+  .read :global(.big) { font: 600 clamp(21px, min(16cqi, 30cqh), 50px)/1.08 var(--sans); font-variant-numeric: tabular-nums; letter-spacing: -.025em; }
   .read em { font-style: normal; font-size: 14px; font-weight: 500; color: var(--td); white-space: nowrap; }
   .meta { font-size: 13px; color: var(--td); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
   .segs { display: flex; gap: 4px; width: 100%; max-width: 160px; height: 4px; margin: 4px 0 2px; }
