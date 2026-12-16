@@ -30,35 +30,12 @@ await send("Emulation.setTimezoneOverride", { timezoneId: noonZone });
 const shots = [
   ["home", "", "day"], ["tasks", "tasks", "day"], ["calendar", "calendar", "day"], ["focus", "focus", "day"],
 ];
-// Keep the glass edges visible at README scale without heavy shadows between cards.
-const homeLighting = `:root[data-theme='light'] .widget-glass {
-  --glass-fill: linear-gradient(155deg, rgb(246 246 246 / 82%), rgb(237 237 237 / 72%));
-  --glass-edge: inset 0 1px 0 rgb(255 255 255 / 90%), inset 0 0 0 1px rgb(20 20 20 / 8%);
-  --glass-lift: 0 8px 18px -12px rgb(20 20 20 / 26%);
-  --widget-chip: rgb(20 20 20 / 9%);
-}`;
-const tasksLighting = `:root[data-theme='light'] .row-wrap {
-  --glass-fill: #f5f5f5;
-  --glass-edge: inset 0 0 0 1px rgb(20 20 20 / 8%);
-}
-:root[data-theme='light'] .seg[role='tablist'] {
-  --glass-fill: #f3f3f3;
-  --glass-lens: #fff;
-}`;
 for (const lang of ["ru", "en"]) {
   for (const [name, to, view] of shots) {
     await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true });
     await send("Emulation.setEmulatedMedia", { features: [{ name: "prefers-color-scheme", value: "light" }, { name: "prefers-reduced-motion", value: "reduce" }] });
     await send("Page.navigate", { url: `${BASE}?lang=${lang}&to=${to}&view=${view}` });
     await sleep(3500);
-    const lighting = { home: homeLighting, tasks: tasksLighting }[name];
-    if (lighting) {
-      await send("Runtime.evaluate", { expression: `
-        const style = document.createElement('style');
-        style.textContent = ${JSON.stringify(lighting)};
-        document.head.append(style);
-      ` });
-    }
     const r = await send("Page.captureScreenshot", { format: "png" });
     fs.writeFileSync(`${OUT}${lang}-${name}.png`, Buffer.from(r.result.data, "base64"));
     console.log(`${lang}-${name}.png`);
