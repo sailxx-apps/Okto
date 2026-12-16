@@ -100,7 +100,7 @@
   }
 
   /* Habits | Tasks switch: one glass capsule */
-  .seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin: 12px 0 10px; padding: 4px; border-radius: 18px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
+  .seg { margin: 12px 0 10px; }
   .seg button { height: 32px; border-radius: 14px; font-size: 15px; font-weight: 500; color: var(--muted); transition: background-color 150ms ease, color 150ms ease; }
   .seg button[aria-selected='true'] { color: var(--ink); font-weight: 600; }
 

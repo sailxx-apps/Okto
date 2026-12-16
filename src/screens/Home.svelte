@@ -559,7 +559,7 @@
   .cell {
     --inset: 12px;
     --inset-y: var(--inset);
-    --widget-chip: color-mix(in srgb, var(--t) 16%, transparent);
+    --widget-chip: color-mix(in srgb, var(--t) var(--glass-chip-strength), transparent);
     container-type: size; position: relative;
     width: 100%; height: 100%; padding: var(--inset-y) var(--inset);
     display: flex; flex-direction: column; align-items: flex-start; gap: clamp(4px, 1.9cqh, 9px);
@@ -693,7 +693,7 @@
   .tm { flex: none; font: 500 11px var(--sans); font-variant-numeric: tabular-nums; color: var(--td); }
   .tt:hover .tn { text-decoration: underline; text-decoration-color: var(--td); text-underline-offset: 3px; }
   /* The next open task stands out from the rest of the list. */
-  .todo li:first-child:not(.done, .empty) { background: color-mix(in srgb, var(--t) 6%, transparent); }
+  .todo li:first-child:not(.done, .empty) { background: color-mix(in srgb, var(--t) var(--glass-row-strength), transparent); }
   .todo li:first-child:not(.done) .tn { font-weight: 700; }
   .todo li.done .tn { color: var(--td); text-decoration: line-through; }
   .editing .todo { pointer-events: none; }
