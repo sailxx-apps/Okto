@@ -1,9 +1,53 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Each person reads and writes only their own planner.
-    match /users/{uid}/{document=**} {
-      allow read, write: if request.auth != null && request.auth.uid == uid;
+    function signedIn() { return request.auth != null; }
+    function botIdentity() {
+      return signedIn() && request.auth.token.firebase.sign_in_provider == 'password'
+        && request.auth.token.email.matches('^tg-[a-f0-9]{32}@bot[.]okto[.]invalid$');
+    }
+    function pairing(code) { return /databases/$(database)/documents/telegramPair/$(code); }
+    function integration(uid) { return /databases/$(database)/documents/users/$(uid)/integrations/telegram; }
+    function activePair(data) {
+      return data.owner == null && request.time < data.createdAt + duration.value(10, 'm');
+    }
+    function telegramAccess(uid) {
+      return botIdentity() && exists(integration(uid)) && get(integration(uid)).data.bot == request.auth.uid;
+    }
+
+    match /telegramPair/{code} {
+      allow create: if botIdentity() && code.matches('^[a-f0-9]{32}$')
+        && request.resource.data.keys().hasOnly(['bot', 'owner', 'createdAt'])
+        && request.resource.data.bot == request.auth.uid && request.resource.data.owner == null
+        && request.resource.data.createdAt == request.time;
+      allow get: if signedIn() && (resource.data.bot == request.auth.uid || (!botIdentity() && activePair(resource.data)));
+      allow update: if signedIn() && !botIdentity() && activePair(resource.data)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['owner'])
+        && request.resource.data.owner == request.auth.uid
+        && getAfter(integration(request.auth.uid)).data.bot == resource.data.bot
+        && getAfter(integration(request.auth.uid)).data.code == code;
+      allow delete: if botIdentity() && resource.data.bot == request.auth.uid;
+    }
+
+    match /users/{uid}/integrations/telegram {
+      allow get: if signedIn() && (request.auth.uid == uid || telegramAccess(uid));
+      allow create, update: if signedIn() && request.auth.uid == uid && !botIdentity()
+        && request.resource.data.keys().hasOnly(['bot', 'code'])
+        && request.resource.data.code.matches('^[a-f0-9]{32}$')
+        && activePair(get(pairing(request.resource.data.code)).data)
+        && getAfter(pairing(request.resource.data.code)).data.owner == uid
+        && getAfter(pairing(request.resource.data.code)).data.bot == request.resource.data.bot;
+      allow delete: if signedIn() && request.auth.uid == uid;
+    }
+    match /users/{uid}/{collection}/{id} {
+      allow read, write: if signedIn() && request.auth.uid == uid && collection != 'integrations';
+      allow read, create, update: if collection in ['tasks', 'notes'] && telegramAccess(uid);
+    }
+    match /users/{uid}/{collection}/{id}/{child}/{rest=**} {
+      allow read, write: if signedIn() && request.auth.uid == uid && collection != 'integrations';
+    }
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
     }
   }
 }

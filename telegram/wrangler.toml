@@ -1,0 +1,16 @@
+name = "okto-telegram"
+main = "worker/index.js"
+compatibility_date = "2026-07-01"
+workers_dev = true
+preview_urls = false
+
+[vars]
+FIREBASE_PROJECT_ID = "okto-2102026"
+
+[[durable_objects.bindings]]
+name = "TELEGRAM_CHAT"
+class_name = "TelegramChat"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["TelegramChat"]

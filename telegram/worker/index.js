@@ -1,0 +1,83 @@
+import { DurableObject } from 'cloudflare:workers';
+import { createBot } from '../tgcloud/lib/bot.js';
+import { createWebhook } from './webhook.js';
+import { firebaseRepository } from './firebase.js';
+
+function telegramApi(token) {
+  async function call(method, params) {
+    const response = await fetch('https://api.telegram.org/bot' + token + '/' + method, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(params),
+    });
+    const data = await response.json();
+    if (!data.ok) {
+      // The reply may contain user data or a URL that includes the bot token.
+      throw new Error('telegram_' + data.error_code);
+    }
+    return data.result;
+  }
+  return {
+    async sendMessage(params) {
+      try {
+        return await call('sendMessage', params);
+      } catch (error) {
+        const rows = params.reply_markup?.inline_keyboard;
+        if (error.message !== 'telegram_400' || !rows?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
+        return call('sendMessage', { ...params, reply_markup: {
+          inline_keyboard: rows.map(row => row.map(({ icon_custom_emoji_id, ...button }) => button)),
+        } });
+      }
+    },
+    answerCallbackQuery: params => call('answerCallbackQuery', params).catch(error => {
+      if (error.message !== 'telegram_400') throw error;
+    }),
+    getStickerSet: params => call('getStickerSet', params),
+  };
+}
+
+export class TelegramChat extends DurableObject {
+  pending = Promise.resolve();
+  constructor(ctx, env) {
+    super(ctx, env);
+    const storage = ctx.storage;
+    this.bot = createBot({
+      api: telegramApi(env.TELEGRAM_BOT_TOKEN),
+      repo: firebaseRepository(env, storage),
+      state: {
+        get: async () => {
+          const saved = await storage.get('draft');
+          return saved?.until > Date.now() ? saved.draft : null;
+        },
+        set: (_, draft) => storage.put('draft', { draft, until: Date.now() + 10 * 60_000 }),
+        delete: () => storage.delete('draft'),
+      },
+      randomId: () => this.recordId,
+    });
+  }
+
+  update(update) {
+    const process = this.pending.then(async () => {
+      const storage = this.ctx.storage;
+      const recent = await storage.get('updates') ?? [];
+      if (recent.includes(update.update_id)) return;
+      this.recordId = 'telegram-' + update.update_id;
+      if (update.message) await this.bot.message(update.message);
+      else if (update.callback_query) await this.bot.callback(update.callback_query);
+      await storage.put('updates', [...recent.slice(-127), update.update_id]);
+    });
+    this.pending = process.catch(() => {});
+    return process;
+  }
+}
+
+export default {
+  fetch: createWebhook(async (update, env) => {
+    const sender = update.message?.from ?? update.callback_query?.from;
+    const chat = (update.message ?? update.callback_query?.message)?.chat;
+    if (chat?.type !== 'private' || !Number.isSafeInteger(sender?.id) || chat.id !== sender.id) return;
+    if (!env.TELEGRAM_BOT_TOKEN || !env.FIREBASE_API_KEY || !env.FIREBASE_PROJECT_ID) throw new Error('missing_config');
+    const id = env.TELEGRAM_CHAT.idFromName(String(sender.id));
+    await env.TELEGRAM_CHAT.get(id).update(update);
+  }),
+};

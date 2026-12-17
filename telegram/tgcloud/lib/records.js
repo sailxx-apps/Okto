@@ -1,0 +1,36 @@
+// Pure record operations shared by the Telegram handlers. The transport must
+// authorize the user and use conditional writes to prevent lost updates.
+const kinds = new Set(['tasks', 'notes']);
+const text = (value, limit) => {
+  if (typeof value !== 'string' || !value.trim() || value.length > limit) throw new Error('invalid_text');
+  return value.trim();
+};
+const stamp = (record, now) => Math.max(now, Number(record.updatedAt || 0) + 1);
+
+export function createRecord(collection, id, value, now = Date.now()) {
+  if (!kinds.has(collection) || typeof id !== 'string' || !id || !Number.isSafeInteger(now)) throw new Error('invalid_record');
+  const title = text(value, 200);
+  const common = { id, title, createdAt: now, updatedAt: now, deleted: false };
+  if (collection === 'notes') return { ...common, body: '', color: null, pinned: false, attachments: [] };
+  return { ...common, note: '', listId: '', priority: 0, color: null, kind: 'task', link: '', date: null, start: null,
+    duration: 30, subtasks: [], attachments: [], repeat: null, reminder: null, done: false, doneAt: null,
+    doneDates: [], skipDates: [], focusMinutes: 0 };
+}
+
+export function changeRecord(collection, record, action, value, now = Date.now()) {
+  if (!kinds.has(collection) || !record || record.deleted || !Number.isSafeInteger(now)) throw new Error('invalid_record');
+  const updatedAt = stamp(record, now);
+  if (action === 'rename') return { ...record, title: text(value, 200), updatedAt };
+  if (action === 'body' && collection === 'notes') {
+    if (typeof value !== 'string' || value.length > 20000) throw new Error('invalid_text');
+    return { ...record, body: value, updatedAt };
+  }
+  if (action === 'delete') return { ...record, deleted: true, updatedAt };
+  if (action === 'toggle' && collection === 'tasks') {
+    // Repeating tasks use date-specific completion, so an ordinary toggle is unsafe.
+    if (record.repeat || record.kind !== 'task') throw new Error('unsupported_task');
+    const done = !record.done;
+    return { ...record, done, doneAt: done ? now : null, updatedAt };
+  }
+  throw new Error('invalid_action');
+}

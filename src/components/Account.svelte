@@ -13,6 +13,22 @@
   let busy = $state(false);
   let showPassword = $state(false);
   let message = $state('');
+  let telegramCode = $state('');
+  let telegramBusy = $state(false);
+  let telegramMessage = $state('');
+  async function telegramLink(code: string | null) {
+    telegramBusy = true;
+    telegramMessage = '';
+    try {
+      await sync.telegramLink(code);
+      telegramCode = '';
+      telegramMessage = code === null ? (ru ? 'Telegram отключён.' : 'Telegram disconnected.') :
+        (ru ? 'Telegram подключён. Вернитесь в чат с ботом.' : 'Telegram connected. Return to the bot chat.');
+    } catch {
+      telegramMessage = ru ? 'Не удалось сохранить подключение. Запросите новый код в боте и проверьте соединение.' :
+        'Could not save the connection. Request a new code in the bot and check your connection.';
+    } finally { telegramBusy = false; }
+  }
   const ru = $derived(store.lang === 'ru');
   let changedMode = $state(false);
   const formMode = $derived(firstLaunch && !changedMode ? 'register' : mode);
@@ -117,6 +133,18 @@
         <button class="text-btn" type="button" disabled={busy} onclick={() => verify('refresh')}>{ru ? 'Проверить подтверждение' : 'Check verification'}</button>
       </div>
     {/if}
+    <details>
+      <summary>Telegram</summary>
+      <p class="sub">{ru ? 'Откройте @okto_planner_bot, нажмите «Подключение» и введите полученный в своём чате код. Это откроет боту доступ к вашим задачам и заметкам.' : 'Open @okto_planner_bot, tap Connect and enter the code from your chat. This grants access to your tasks and notes.'}</p>
+      <form onsubmit={(event) => { event.preventDefault(); if (!telegramBusy) void telegramLink(telegramCode); }}>
+        <label class="field">{ru ? 'Код из Telegram' : 'Telegram code'}<input bind:value={telegramCode} required pattern="[a-fA-F0-9]{32}" maxlength="32" autocomplete="off" spellcheck="false" /></label>
+        <div class="actions">
+          <button type="submit" class="line-btn" disabled={telegramBusy}>{ru ? 'Подключить Telegram' : 'Connect Telegram'}</button>
+          <button type="button" class="text-btn" disabled={telegramBusy} onclick={() => telegramLink(null)}>{ru ? 'Отключить Telegram' : 'Disconnect Telegram'}</button>
+        </div>
+      </form>
+      {#if telegramMessage}<p role="status">{telegramMessage}</p>{/if}
+    </details>
   {:else if sync.authReady && sync.state !== 'off'}
     <p class="sub">{formMode === 'link' ? (ru ? 'Пароль добавится к текущему аккаунту. Данные останутся в нём.' : 'The password will be added to your current account, keeping your data there.') : status}</p>
     <form onsubmit={submit}>
