@@ -3,6 +3,7 @@ import { createBot } from '../telegram/tgcloud/lib/bot.js';
 
 function setup() {
   const messages: any[] = [], answers: any[] = [], drafts = new Map(), docs = new Map(), links = new Map([[1, 'user1'], [2, 'user2']]);
+  const languages = new Map<number, string>([[1, 'ru'], [2, 'ru']]);
   let next = 0;
   const key = (account: string, collection: string, id: string) => `${account}/${collection}/${id}`;
   const repo = {
@@ -18,12 +19,13 @@ function setup() {
   };
   const bot = createBot({
     api: { sendMessage: async (m: any) => messages.push(m), answerCallbackQuery: async (q: any) => answers.push(q) },
+    language: { get: async (u: number) => languages.get(u), set: async (u: number, x: string) => languages.set(u, x) },
     state: { get: async (u: number) => drafts.get(u), set: async (u: number, x: any) => drafts.set(u, x), delete: async (u: number) => drafts.delete(u) },
     repo, randomId: () => `id${++next}`, now: () => 1000,
   });
   const msg = (user: number, text: string) => bot.message({ from: { id: user }, chat: { id: user, type: 'private' }, text });
   const click = (user: number, data: string) => bot.callback({ id: 'query', from: { id: user }, message: { from: { id: 999 }, chat: { id: user, type: 'private' } }, data });
-  return { bot, messages, answers, docs, links, drafts, repo, msg, click };
+  return { bot, messages, answers, docs, links, drafts, languages, repo, msg, click };
 }
 
 it('creates, edits, completes and deletes tasks through the conversation', async () => {
@@ -66,4 +68,22 @@ it('keeps the draft and propagates a concurrent-write conflict', async () => {
   await expect(t.msg(1, 'New')).rejects.toThrow('conflict');
   expect(t.docs.get('user1/notes/id1').record.title).toBe('Original');
   expect(t.drafts.has(1)).toBe(true);
+});
+
+it('offers two languages on first start, saves the choice and localizes later actions', async () => {
+  const t = setup();
+  await t.msg(3, '/start');
+  expect(t.messages.at(-1).reply_markup.inline_keyboard[0]).toEqual([
+    { text: '🇷🇺 Русский', callback_data: 'lang:ru' },
+    { text: '🇬🇧 English', callback_data: 'lang:en' },
+  ]);
+  await t.click(3, 'lang:en');
+  expect(t.languages.get(3)).toBe('en');
+  await t.msg(3, '/start');
+  expect(t.messages.at(-1).text).toBe('Okto — tasks and notes.');
+  await t.click(3, 'list:t');
+  expect(t.messages.at(-1).text).toContain('Connect your Okto account first.');
+  await t.msg(3, '/language');
+  await t.click(3, 'lang:ru');
+  expect(t.messages.at(-1).text).toBe('Okto — задачи и заметки.');
 });

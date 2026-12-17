@@ -1,10 +1,12 @@
 import { createRecord, changeRecord } from './records.js';
+import { translate } from './language.js';
 
 // The repository is responsible for authenticating the Telegram user and
 // enforcing a Firestore write precondition with the version returned by read.
 // This module deliberately has no fallback to unauthenticated or local data.
 const names = { t: 'tasks', n: 'notes' };
 const label = { t: 'Задачи', n: 'Заметки' };
+const empty = { t: 'Задач пока нет.', n: 'Заметок пока нет.' };
 const button = (text, callback_data) => ({ text, callback_data });
 const keyboard = (...rows) => ({ inline_keyboard: rows });
 const menu = () => keyboard([button('Задачи', 'list:t'), button('Заметки', 'list:n')], [button('Подключение', 'link')]);
@@ -12,9 +14,14 @@ const back = kind => button('Назад', `list:${kind}`);
 const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').slice(0, 60);
 const idPattern = /^[A-Za-z0-9_-]{1,40}$/;
 
-export function createBot({ api, state, repo, randomId, now = Date.now }) {
+export function createBot({ api, state, language, repo, randomId, now = Date.now }) {
   let pack;
-  async function send(chat, text, reply_markup = menu()) {
+  async function send(chat, text, reply_markup = menu(), recordText = false) {
+    const locale = await language.get(chat);
+    if (!recordText) text = translate(locale, text);
+    reply_markup = keyboard(...reply_markup.inline_keyboard.map(row => row.map(b =>
+      b.callback_data.startsWith('open:') ? b : { ...b, text: translate(locale, b.text) })));
+
     if (typeof api.getStickerSet === 'function') {
       pack ??= api.getStickerSet({ name: 'OktoPlannerIcons' }).then(set => {
         const icons = new Map();
@@ -39,6 +46,8 @@ export function createBot({ api, state, repo, randomId, now = Date.now }) {
     }
     return api.sendMessage({ chat_id: chat, text, reply_markup });
   }
+  const chooseLanguage = user => send(user, 'Выберите язык / Choose a language',
+    keyboard([button('🇷🇺 Русский', 'lang:ru'), button('🇬🇧 English', 'lang:en')]));
   const identity = message => message?.chat?.type === 'private' && Number.isSafeInteger(message.from?.id) && message.chat.id === message.from.id ? message.from.id : null;
   async function connected(user) {
     // Resolve every operation afresh, so disconnect immediately takes effect.
@@ -50,10 +59,11 @@ export function createBot({ api, state, repo, randomId, now = Date.now }) {
     return account;
   }
   async function list(user, account, kind) {
+    const locale = await language.get(user);
     const items = (await repo.list(account, names[kind])).filter(x => !x.deleted).slice(0, 20);
-    const rows = items.filter(x => idPattern.test(x.id)).map(x => [button(`${kind === 't' ? (x.done ? '✓ ' : '○ ') : ''}${clean(x.title) || 'Без названия'}`, `open:${kind}:${x.id}`)]);
+    const rows = items.filter(x => idPattern.test(x.id)).map(x => [button(`${kind === 't' ? (x.done ? '✓ ' : '○ ') : ''}${clean(x.title) || translate(locale, 'Без названия')}`, `open:${kind}:${x.id}`)]);
     rows.push([button('Добавить', `add:${kind}`)]); rows.push([button('Главное меню', 'menu')]);
-    await send(user, items.length ? label[kind] : `${label[kind]} пока пусты.`, keyboard(...rows));
+    await send(user, items.length ? label[kind] : empty[kind], keyboard(...rows));
   }
   async function show(user, account, kind, id) {
     const item = await repo.read(account, names[kind], id);
@@ -63,7 +73,7 @@ export function createBot({ api, state, repo, randomId, now = Date.now }) {
     if (kind === 'n') rows.push([button('Изменить текст', `body:${kind}:${id}`)]);
     if (kind === 't' && !record.repeat && record.kind === 'task') rows.push([button(record.done ? 'Вернуть в работу' : 'Выполнено', `toggle:${kind}:${id}`)]);
     rows.push([button('Удалить', `askdelete:${kind}:${id}`)], [back(kind)]);
-    await send(user, kind === 'n' && record.body ? `${record.title}\n\n${record.body}`.slice(0, 3900) : record.title.slice(0, 3900), keyboard(...rows));
+    await send(user, kind === 'n' && record.body ? `${record.title}\n\n${record.body}`.slice(0, 3900) : record.title.slice(0, 3900), keyboard(...rows), true);
   }
   async function mutate(user, account, kind, id, action, value) {
     const item = await repo.read(account, names[kind], id);
@@ -77,6 +87,7 @@ export function createBot({ api, state, repo, randomId, now = Date.now }) {
     const user = identity(message);
     if (!user || typeof message.text !== 'string') return;
     const input = message.text;
+    if (!await language.get(user) || /^\/language(?:@\w+)?(?:\s|$)/.test(input)) return chooseLanguage(user);
     if (/^\/(start|menu)(?:@\w+)?(?:\s|$)/.test(input) || input === '/cancel') {
       await state.delete(user); return send(user, 'Okto — задачи и заметки.', menu());
     }
@@ -104,6 +115,12 @@ export function createBot({ api, state, repo, randomId, now = Date.now }) {
     if (!Number.isSafeInteger(user) || query?.message?.chat?.type !== 'private' || query.message.chat.id !== user || typeof query.data !== 'string') return;
     await api.answerCallbackQuery({ callback_query_id: query.id });
     const [action, kind, id, extra] = query.data.split(':');
+    if (action === 'lang' && (kind === 'ru' || kind === 'en') && !id && !extra) {
+      await language.set(user, kind);
+      await state.delete(user);
+      return send(user, 'Okto — задачи и заметки.');
+    }
+    if (!await language.get(user)) return chooseLanguage(user);
     if (action === 'menu' && !kind) { await state.delete(user); return send(user, 'Главное меню.', menu()); }
     if (action === 'link' && !kind) {
       if (await connected(user)) return send(user, 'Okto уже подключён. Отключить Telegram можно в настройках аккаунта Okto.');

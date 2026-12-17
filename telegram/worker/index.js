@@ -44,6 +44,10 @@ export class TelegramChat extends DurableObject {
     this.bot = createBot({
       api: telegramApi(env.TELEGRAM_BOT_TOKEN),
       repo: firebaseRepository(env, storage),
+      language: {
+        get: () => storage.get('language'),
+        set: (_, locale) => storage.put('language', locale),
+      },
       state: {
         get: async () => {
           const saved = await storage.get('draft');
