@@ -1,4 +1,7 @@
 const english = new Map([
+  ["Новая задача","New task"], ["Новая заметка","New note"],
+  ["Все","All"], ["В работе","Open"], ["Готовые","Completed"], ["Всего","Total"],
+  ["Здесь пока пусто.","Nothing here yet."], ["Заметка","Note"], ["Выполненная задача","Completed task"], ["Открыть запись","Open record"],
   ["Задачи","Tasks"],
   ["Заметки","Notes"],
   ["Подключение","Connect"],
