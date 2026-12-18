@@ -148,6 +148,15 @@ class Sync {
     if (isBundledAndroid) await androidCall({ type: 'signOut' });
   }
 
+  async telegramLink(code: string | null) {
+    await this.start();
+    const uid = this.fb?.auth.currentUser?.uid;
+    if (!uid) throw new Error('auth/no-current-user');
+    const { connectTelegram, disconnectTelegram } = await import('./telegramLink');
+    if (code === null) await disconnectTelegram(this.fb.db, uid);
+    else await connectTelegram(this.fb.db, uid, code);
+  }
+
   async trayBrowserCredential(): Promise<string> {
     if (!syncEnabled) throw new Error('Okto cloud sync is unavailable');
     const [{ initializeApp, deleteApp }, auth] = await Promise.all([import('firebase/app'), import('firebase/auth')]);
