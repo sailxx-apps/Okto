@@ -137,7 +137,7 @@
       <summary>Telegram</summary>
       <p class="sub">{ru ? 'Откройте @okto_planner_bot, нажмите «Подключение» и введите полученный в своём чате код. Это откроет боту доступ к вашим задачам и заметкам.' : 'Open @okto_planner_bot, tap Connect and enter the code from your chat. This grants access to your tasks and notes.'}</p>
       <form onsubmit={(event) => { event.preventDefault(); if (!telegramBusy) void telegramLink(telegramCode); }}>
-        <label class="field">{ru ? 'Код из Telegram' : 'Telegram code'}<input bind:value={telegramCode} required pattern="[a-fA-F0-9]{32}" maxlength="32" autocomplete="off" spellcheck="false" /></label>
+        <label class="field">{ru ? 'Код из Telegram' : 'Telegram code'}<input bind:value={telegramCode} required pattern={"[a-fA-F0-9]{32}"} maxlength="32" autocomplete="off" spellcheck="false" /></label>
         <div class="actions">
           <button type="submit" class="line-btn" disabled={telegramBusy}>{ru ? 'Подключить Telegram' : 'Connect Telegram'}</button>
           <button type="button" class="text-btn" disabled={telegramBusy} onclick={() => telegramLink(null)}>{ru ? 'Отключить Telegram' : 'Disconnect Telegram'}</button>
