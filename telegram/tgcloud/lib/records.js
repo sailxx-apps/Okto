@@ -1,3 +1,5 @@
+import { occursOn } from '../../../src/lib/recurrence.ts';
+
 // Pure record operations shared by the Telegram handlers. The transport must
 // authorize the user and use conditional writes to prevent lost updates.
 const kinds = new Set(['tasks', 'notes']);
@@ -36,12 +38,24 @@ export function changeRecord(collection, record, action, value, now = Date.now()
   }
   if ((action === 'toggle' || action === 'status') && collection === 'tasks') {
     // Repeating tasks use date-specific completion, so an ordinary toggle is unsafe.
-    if (record.repeat || record.kind !== 'task') throw new Error('unsupported_task');
+    if (record.repeat || ![undefined, null, 'task'].includes(record.kind)) throw new Error('unsupported_task');
     const status = action === 'toggle' ? (record.done ? 'todo' : 'done') : value;
     if (!['todo', 'progress', 'postponed', 'done'].includes(status)) throw new Error('invalid_action');
     const done = status === 'done';
     return { ...record, workflowStatus: done ? 'todo' : status, done,
       doneAt: done ? (record.done ? record.doneAt ?? now : now) : null, updatedAt };
+  }
+  if (action === 'occurrenceStatus' && collection === 'tasks') {
+    const { date, status } = value ?? {};
+    if (!record.repeat || ![undefined, null, 'task', 'habit'].includes(record.kind)
+      || typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date)
+      || !occursOn(record, date) || !['todo', 'progress', 'postponed', 'done'].includes(status)
+      || (record.kind === 'habit' && !['todo', 'done'].includes(status))) throw new Error('unsupported_task');
+    const doneDates = new Set(record.doneDates ?? []);
+    if (status === 'done') doneDates.add(date);
+    else doneDates.delete(date);
+    return { ...record, doneDates: [...doneDates].sort(),
+      workflowStatus: record.kind === 'habit' || status === 'done' ? record.workflowStatus ?? 'todo' : status, updatedAt };
   }
   throw new Error('invalid_action');
 }

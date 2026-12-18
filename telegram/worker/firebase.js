@@ -122,7 +122,7 @@ export function firebaseRepository(env, storage) {
       await request(auth, '/' + path(uid, type) + '?documentId=' + segment(id), 'POST', { fields: fields(value) }, [409]);
     },
     async update({ uid, auth }, type, id, value, version, action) {
-      const masks = { rename: ['title'], body: ['body'], delete: ['deleted'], toggle: ['done', 'doneAt', 'workflowStatus'], status: ['done', 'doneAt', 'workflowStatus'], priority: ['priority'], description: ['note'] };
+      const masks = { rename: ['title'], body: ['body'], delete: ['deleted'], toggle: ['done', 'doneAt', 'workflowStatus'], status: ['done', 'doneAt', 'workflowStatus'], priority: ['priority'], description: ['note'], occurrenceStatus: ['doneDates', 'workflowStatus'] };
       const keys = [...masks[action], 'updatedAt'];
       const query = new URLSearchParams({ 'currentDocument.updateTime': version });
       for (const k of keys) query.append('updateMask.fieldPaths', k);
