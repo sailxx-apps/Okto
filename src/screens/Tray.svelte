@@ -3,14 +3,18 @@
   import Account from '../components/Account.svelte';
   import Sheet from '../components/Sheet.svelte';
   import NoteEditor from '../components/NoteEditor.svelte';
+  import TaskStatusPicker from '../components/TaskStatusPicker.svelte';
+  import { taskStatus, statusOption, TASK_STATUSES, type TaskStatus } from '../lib/taskWorkflow';
   import { store } from '../lib/store.svelte';
   import { sync } from '../lib/sync.svelte';
-  import { instancesInRange, isDoneOn } from '../lib/recurrence';
+  import { instancesInRange, isDoneOn, occursOn, occurrences } from '../lib/recurrence';
+  import { addDays } from '../lib/date';
   import { overdue } from '../lib/stats';
   import { newTask, PRIORITY_COLORS, type Task } from '../lib/model';
   import { localDateTimeValue, scheduledTrayReminders, trayReminderBridge } from '../lib/trayReminders';
   let accountOpen = $state(false);
-  let tab = $state<'tasks' | 'notes'>('tasks');
+  let tab = $state<'tasks' | 'habits' | 'notes'>('tasks');
+  let taskFilter = $state<'all' | TaskStatus>('all');
 
   let title = $state('');
   let opened = $state<string | null>(null);
@@ -20,18 +24,34 @@
   let next = $state(emptySchedule());
   let edit = $state<{ id: string; title: string; schedule: Schedule } | null>(null);
   const tasks = $derived(store.tasks.filter((t) => t.kind === 'task'));
+  const active = $derived(tasks.filter(t => t.workflowStatus !== 'postponed'));
+  const allToday = $derived(instancesInRange(active, store.today, store.today));
   const items = $derived([
-    ...overdue(tasks, store.today).map((t) => ({ task: t, date: t.date!, late: true })),
-    ...instancesInRange(tasks, store.today, store.today)
-      .sort((a, b) => Number(isDoneOn(a.task, a.date)) - Number(isDoneOn(b.task, b.date)) || (a.task.start ?? '').localeCompare(b.task.start ?? ''))
+    ...overdue(active, store.today).map((t) => ({ task: t, date: t.date!, late: true })),
+    ...allToday.filter(i => !isDoneOn(i.task, i.date))
+      .sort((a, b) => (a.task.start ?? '').localeCompare(b.task.start ?? ''))
       .map((i) => ({ ...i, late: false })),
   ]);
-  const upcoming = $derived(tasks.filter((t) => !t.done && t.date && t.date > store.today)
-    .sort((a, b) => a.date!.localeCompare(b.date!) || (a.start ?? '').localeCompare(b.start ?? ''))
-    .map((task) => ({ task, date: task.date!, late: false })));
-  const undated = $derived(tasks.filter((t) => !t.date).map((task) => ({ task, date: '', late: false })));
+  const upcoming = $derived(active.flatMap(task => {
+    if (task.repeat) {
+      const next = occurrences(task, addDays(store.today, 1), addDays(store.today, 400)).find(date => !isDoneOn(task, date));
+      return next && !items.some(i => i.task.id === task.id) ? [{ task, date: next, late: false }] : [];
+    }
+    return !task.done && task.date && task.date > store.today ? [{ task, date: task.date, late: false }] : [];
+  }).sort((a, b) => a.date.localeCompare(b.date) || (a.task.start ?? '').localeCompare(b.task.start ?? '')));
+  const undated = $derived(active.filter(t => !t.date && !t.done).map(task => ({ task, date: '', late: false })));
+  const postponed = $derived(tasks.filter(t => t.workflowStatus === 'postponed' && !t.done).flatMap(task => {
+    const date = task.repeat ? occurrences(task, store.today, addDays(store.today, 400)).find(d => !isDoneOn(task, d)) : task.date ?? '';
+    return date === undefined ? [] : [{ task, date, late: false }];
+  }));
+  const completed = $derived(tasks.flatMap(task => task.repeat
+    ? task.doneDates.map(date => ({ task, date, late: false }))
+    : task.done ? [{ task, date: task.date ?? '', late: false }] : [])
+    .sort((a, b) => (b.task.repeat ? Date.parse(b.date) : b.task.doneAt ?? 0) - (a.task.repeat ? Date.parse(a.date) : a.task.doneAt ?? 0)).slice(0, 200));
+  const visible = $derived(taskFilter === 'done' ? completed : taskFilter === 'postponed' ? postponed
+    : [...items, ...upcoming, ...undated].filter(i => taskFilter === 'all' || taskStatus(i.task, i.date || null) === taskFilter));
   const dayLabel = $derived(new Date(`${store.today}T12:00`).toLocaleDateString(store.lang, { weekday: 'short', day: 'numeric', month: 'short' }));
-  const doneCount = $derived(items.filter((i) => isDoneOn(i.task, i.date)).length);
+  const doneCount = $derived(allToday.filter(i => isDoneOn(i.task, i.date)).length);
 
   $effect(() => {
     const bridge = trayReminderBridge();
@@ -93,11 +113,12 @@
 <div class="tray">
   <header>
     <span class="t-day">{dayLabel}</span>
-    <span class="t-count">{doneCount}<i>/</i>{items.length}</span>
+    <span class="t-count">{doneCount}<i>/</i>{allToday.length}</span>
   </header>
 
   <div class="t-tabs" role="group" aria-label="Okto">
     <button type="button" aria-pressed={tab === 'tasks'} onclick={() => (tab = 'tasks')}>{store.t('navTasks')}</button>
+    <button type="button" aria-pressed={tab === 'habits'} onclick={() => (tab = 'habits')}>{store.t('navHabits')}</button>
     <button type="button" aria-pressed={tab === 'notes'} onclick={() => (tab = 'notes')}>{store.t('notes')}</button>
   </div>
 
@@ -118,19 +139,27 @@
       <button type="button" class="t-account" onclick={() => (accountOpen = true)}>{store.t('account')}</button>
     {/if}
 
-    {#if !items.length && !upcoming.length && !undated.length}<p class="t-empty">{store.t('emptyToday')}</p>{/if}
-    {#each [...items, ...upcoming, ...undated] as i (i.task.id + i.date)}
+    <div class="t-filters" role="group" aria-label={store.t('taskStatus')}>
+      <button type="button" aria-pressed={taskFilter === 'all'} onclick={() => (taskFilter = 'all')}>{store.t('fAll')}</button>
+      {#each TASK_STATUSES as option (option.id)}
+        <button type="button" aria-pressed={taskFilter === option.id} onclick={() => (taskFilter = option.id)}><Icon name={option.icon} size={14} />{store.t(option.label)}</button>
+      {/each}
+    </div>
+    {#if !visible.length}<p class="t-empty">{store.t('emptyList')}</p>{/if}
+    {#each visible as i (i.task.id + i.date)}
       {@const done = isDoneOn(i.task, i.date)}
+      {@const state = statusOption(taskStatus(i.task, i.date || null))}
       {@const key = i.task.id + i.date}
       {@const open = opened === key}
-      {#if i === upcoming[0]}<h2 class="t-upcoming">{store.t('upcomingTasks')}</h2>{/if}
-      {#if i === undated[0]}<h2 class="t-upcoming">{store.t('noDate')}</h2>{/if}
+      {#if taskFilter === 'all' && i === upcoming[0]}<h2 class="t-upcoming">{store.t('upcomingTasks')}</h2>{/if}
+      {#if taskFilter === 'all' && i === undated[0]}<h2 class="t-upcoming">{store.t('noDate')}</h2>{/if}
       <div class="t-row" class:done class:open>
-        <button type="button" class="t-check" style:--p={PRIORITY_COLORS[i.task.priority]} aria-pressed={done} aria-label={i.task.title} onclick={() => store.toggleDone(i.task, i.date)}>
+        <button type="button" class="t-check" style:--p={done ? state.color : PRIORITY_COLORS[i.task.priority]} aria-pressed={done} aria-label={i.task.title} onclick={() => store.toggleDone(i.task, i.date)}>
           {#if done}<Icon name="check" size={14} />{/if}
         </button>
         <button type="button" class="t-body" aria-expanded={open} onclick={() => { opened = open ? null : key; edit = null; }}>
           <span class="t-ttl">{i.task.title}</span>
+          <span class="t-status" style:--status-color={state.color}><Icon name={state.icon} size={14} />{store.t(state.label)}</span>
           {#if open}
             {#if i.task.note}<span class="t-note">{i.task.note}</span>{/if}
             {#if i.task.priority}<span class="t-note">{store.t('prio')[i.task.priority]}</span>{/if}
@@ -148,6 +177,7 @@
           <span class="t-tag">{i.task.start}</span>
         {/if}
         {#if open}
+          <div class="t-edit t-workflow"><TaskStatusPicker compact value={state.id} onchange={(status) => store.setTaskStatus(i.task, i.date || null, status)} /></div>
           {#if edit?.id === i.task.id}
             <form class="t-edit" onsubmit={(e) => saveSchedule(e, i.task)}>
               <input class="t-edit-title" aria-label={store.t('title')} bind:value={edit.title} maxlength="200" required />
@@ -162,6 +192,22 @@
         {/if}
       </div>
     {/each}
+    {:else if tab === 'habits'}
+      {#if !store.habits.length}<p class="t-empty">{store.t('habitsEmpty')}</p>{/if}
+      {#each store.habits as habit (habit.id)}
+        {@const due = occursOn(habit, store.today)}
+        {@const done = isDoneOn(habit, store.today)}
+        <div class="t-row" class:done>
+          <button type="button" class="t-check" style:--p="#2fa769" aria-pressed={done} aria-label={habit.title} disabled={!due} onclick={() => store.toggleDone(habit, store.today)}>
+            {#if done}<Icon name="check" size={14} />{/if}
+          </button>
+          <div class="t-body">
+            <span class="t-ttl">{habit.title}</span>
+            {#if habit.start}<span class="t-note">{habit.start}</span>{/if}
+          </div>
+          {#if !due}<span class="t-tag">{store.t('noDate')}</span>{/if}
+        </div>
+      {/each}
     {:else}
       <button class="t-account" type="button" onclick={() => store.openNewNote()}><Icon name="plus" size={16} /> {store.t('newNote')}</button>
       {#if !store.notes.length}<p class="t-empty">{store.t('notesEmpty')}</p>{/if}
@@ -212,6 +258,13 @@
   .t-fields input, .t-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 7px; border: 1px solid var(--well-edge); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; color-scheme: light dark; }
   .t-edit { grid-column: 2 / -1; justify-self: stretch; }
   .t-action { justify-self: start; min-height: 28px; padding: 0 8px; margin-top: 4px; border-radius: 7px; background: var(--well); font-size: 13px; }
+  .t-filters { display: flex; gap: 5px; margin: 6px var(--gutter) 8px; overflow-x: auto; scrollbar-width: none; }
+  .t-filters button { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; min-height: 32px; padding: 5px 9px; border-radius: 8px; color: var(--muted); border: 1px solid var(--line); font-size: 12px; }
+  .t-filters button[aria-pressed='true'] { background: var(--well); color: var(--ink); border-color: var(--muted); font-weight: 600; }
+  .t-status { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
+  .t-status :global(svg) { color: var(--status-color); }
+  .t-workflow { margin-top: 9px; }
+  .t-check:disabled { opacity: .35; cursor: default; }
   .t-upcoming { margin: 12px var(--gutter) 0; color: var(--muted); font-size: 13px; font-weight: 600; }
   .t-tabs { display: flex; gap: 4px; margin: 0 var(--gutter) 10px; padding: 3px; border-radius: 10px; background: var(--well); }
   .t-tabs button { flex: 1; padding: 7px; border-radius: 7px; color: var(--muted); }

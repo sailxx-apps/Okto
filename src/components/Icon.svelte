@@ -23,6 +23,8 @@
     clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2"/>',
     code: '<path d="m8 8-4 4 4 4M16 8l4 4-4 4M13.5 5l-3 14"/>',
     flag: '<path d="M6 21V4M6 4h11l-2 4 2 4H6"/>',
+    circle: '<circle cx="12" cy="12" r="7.5"/>',
+    pause: '<path d="M9 5v14M15 5v14"/>',
     dot: '<circle cx="12" cy="12" r="5" fill="currentColor" stroke="none"/>',
     check: '<path d="m5 12.5 4.5 4.5L19 7.5"/>',
     grip: '<circle cx="9" cy="7" r="1" fill="currentColor"/><circle cx="15" cy="7" r="1" fill="currentColor"/><circle cx="9" cy="12" r="1" fill="currentColor"/><circle cx="15" cy="12" r="1" fill="currentColor"/><circle cx="9" cy="17" r="1" fill="currentColor"/><circle cx="15" cy="17" r="1" fill="currentColor"/>',

@@ -8,6 +8,7 @@ import {
   type Collection, type Counter, type Data, type Device, type Habit, type HealthDay, type Lang, type List, type Money, type Note, type OptionalSection, type Settings, type Task,
 } from './model';
 import { isDoneOn, occursOn } from './recurrence';
+import { taskStatus, taskStatusPatch, type TaskStatus } from './taskWorkflow';
 import { trayReminderBridge } from './trayReminders';
 import { buzz, buzzFocus, chime, inAndroidApp, systemNotify, type FocusHaptic } from './alerts';
 import { isBundledAndroid } from './android';
@@ -336,9 +337,27 @@ class Store {
     this.toast(this.t('taskDeleted'), () => this.commit('tasks', newTask({ ...before })), this.t('undoAction'), 'trash');
   }
 
+  setTaskStatus(task: Task, date: string | null, status: TaskStatus) {
+    const current = this.data.tasks[task.id];
+    if (!current || current.deleted || current.kind !== 'task') return;
+    if (current.repeat && (!date || !occursOn(current, date))) return;
+    if (taskStatus(current, date) === status) return;
+    this.commit('tasks', newTask({ ...$state.snapshot(current), ...taskStatusPatch(current, date, status, Date.now()) }));
+  }
+
   toggleDone(task: Task, date: string | null) {
     const cur = this.data.tasks[task.id];
     if (!cur) return;
+    if (cur.kind === 'task' && (!cur.repeat || date)) {
+      const previous = taskStatus(cur, date);
+      const next = previous === 'done' ? 'todo' : 'done';
+      this.setTaskStatus(cur, date, next);
+      if (next === 'done') {
+        buzz(12);
+        this.toast(this.t('taskDone'), () => this.setTaskStatus(cur, date, previous), this.t('undoAction'), 'check');
+      }
+      return;
+    }
     const snap = $state.snapshot(cur) as Task;
     let nowDone: boolean;
     if (cur.repeat && date) {

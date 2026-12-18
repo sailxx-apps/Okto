@@ -8,7 +8,7 @@ export function occursOn(task: Task, key: string): boolean {
   const r = task.repeat;
   if (!r) return key === task.date;
   if (r.until && key > r.until) return false;
-  if (task.skipDates.includes(key)) return false;
+  if (task.skipDates?.includes(key)) return false;
   switch (r.freq) {
     case 'day': return diffDays(task.date, key) % r.interval === 0;
     case 'weekday': { const w = weekday(key); return w !== 0 && w !== 6; }
@@ -38,7 +38,7 @@ export function occurrences(task: Task, from: string, to: string): string[] {
   return range(start, end).filter((k) => occursOn(task, k));
 }
 
-export const isDoneOn = (task: Task, key: string) => (task.repeat ? task.doneDates.includes(key) : task.done);
+export const isDoneOn = (task: Task, key: string) => (task.repeat ? (task.doneDates ?? []).includes(key) : task.done);
 
 export function instancesInRange(tasks: Task[], from: string, to: string): Instance[] {
   const out: Instance[] = [];

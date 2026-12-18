@@ -1,15 +1,19 @@
 import { createRecord, changeRecord } from './records.js';
 import { translate } from './language.js';
+import { addDays } from '../../../src/lib/date.ts';
+import { occurrences, occursOn } from '../../../src/lib/recurrence.ts';
 
 // The repository is responsible for authenticating the Telegram user and
 // enforcing a Firestore write precondition with the version returned by read.
 // This module deliberately has no fallback to unauthenticated or local data.
-const names = { t: 'tasks', n: 'notes' };
-const label = { t: 'Задачи', n: 'Заметки' };
+const names = { t: 'tasks', h: 'tasks', n: 'notes' };
+const label = { t: 'Задачи', h: 'Привычки', n: 'Заметки' };
+const matchesKind = (record, kind) => kind === 'n' || (kind === 'h' ? record.kind === 'habit' : [undefined, null, 'task'].includes(record.kind));
 const button = (text, callback_data, style, icon, raw = false) => ({ text, callback_data, ...(style && { style }), ...(icon && { icon }), raw });
 const keyboard = (...rows) => ({ inline_keyboard: rows });
 const menu = linked => keyboard(
-  [button('Задачи', 'list:t'), button('Заметки', 'list:n')],
+  [button('Задачи', 'list:t'), button('Привычки', 'list:h')],
+  [button('Заметки', 'list:n')],
   ...(linked ? [[button('Новая задача', 'add:t', 'primary'), button('Новая заметка', 'add:n', 'primary')]] : [[button('Подключение', 'link', 'primary')]]),
   [button('Язык / Language', 'language')],
 );
@@ -21,7 +25,25 @@ const statuses = {
   postponed: { label: 'Отложено', icon: '⏸' },
   done: { label: 'Выполнено', icon: '🟢' },
 };
-const taskStatus = task => task.done ? 'done' : ['progress', 'postponed'].includes(task.workflowStatus) ? task.workflowStatus : 'todo';
+const taskStatus = (task, date) => (task.repeat ? (task.doneDates ?? []).includes(date) : task.done)
+  ? 'done' : task.kind !== 'habit' && ['progress', 'postponed'].includes(task.workflowStatus) ? task.workflowStatus : 'todo';
+const dayKey = date => new Date(date).toISOString().slice(0, 10);
+const occurrenceDate = (task, now) => {
+  if (!task.repeat) return task.date ?? null;
+  const today = dayKey(now);
+  return occurrences(task, today, addDays(today, 400))[0]
+    ?? occurrences(task, addDays(today, -400), today).at(-1)
+    ?? (task.date && occursOn(task, task.date) ? task.date : null);
+};
+const encodeDate = date => date.replaceAll('-', '');
+const decodeDate = value => {
+  if (!/^\d{8}$/.test(value ?? '')) return null;
+  const date = value.slice(0, 4) + '-' + value.slice(4, 6) + '-' + value.slice(6);
+  const instant = Date.parse(date + 'T00:00:00Z');
+  return Number.isFinite(instant) && dayKey(instant) === date ? date : null;
+};
+const dateButton = (kind, id, date) => `open:${kind}:${id}:${encodeDate(date)}`;
+const statusCode = { todo: 't', progress: 'p', postponed: 's', done: 'd' };
 const priorities = ['Без приоритета', 'Низкий', 'Средний', 'Высокий'];
 const idPattern = /^[A-Za-z0-9_-]{1,40}$/;
 
@@ -44,7 +66,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       ).catch(() => { pack = undefined; return new Map(); }))
       : new Map();
     const symbol = {
-      'list:t': '📋', 'list:n': '📝', add: '➕', rename: '✏', body: '✏',
+      'list:t': '📋', 'list:h': '✅', 'list:n': '📝', add: '➕', rename: '✏', body: '✏',
       askdelete: '🗑', delete: '🗑', toggle: '✅', description: '✏', priority: '🚩',
       'capture:t': '📋', 'capture:n': '📝', active: '⚪', completed: '🟢',
       menu: '🏠', language: '🌐', link: '🔗', linkcheck: '🔗', 'lang:ru': '🇷🇺', 'lang:en': '🇬🇧', open: '📋',
@@ -106,10 +128,12 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
   }
   async function list(user, account, kind, filter = 'list', page = 0) {
     const locale = await language.get(user);
-    const all = (await repo.list(account, names[kind])).filter(x => !x.deleted && idPattern.test(x.id));
-    const completed = all.filter(x => taskStatus(x) === 'done').length;
-    const visible = filter === 'active' ? all.filter(x => !x.done) : filter === 'completed' ? all.filter(x => x.done)
-      : statuses[filter] ? all.filter(x => taskStatus(x) === filter) : all;
+    const all = (await repo.list(account, names[kind])).filter(x => !x.deleted && idPattern.test(x.id) && matchesKind(x, kind));
+    const dates = new Map(all.map(x => [x.id, occurrenceDate(x, now())]));
+    const statusOf = x => taskStatus(x, dates.get(x.id));
+    const completed = all.filter(x => statusOf(x) === 'done').length;
+    const visible = filter === 'active' ? all.filter(x => statusOf(x) !== 'done') : filter === 'completed' ? all.filter(x => statusOf(x) === 'done')
+      : statuses[filter] ? all.filter(x => statusOf(x) === filter) : all;
     const size = 8;
     page = Math.max(0, Math.min(page, Math.ceil(visible.length / size) - 1));
     const filterButton = (key, title, icon) => button(title, `${key}:t`, filter === key ? 'primary' : undefined, icon);
@@ -119,37 +143,48 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     ] : [];
     for (const x of visible.slice(page * size, (page + 1) * size)) {
       rows.push([button(clean(x.title) || translate(locale, 'Без названия'), `open:${kind}:${x.id}`,
-        kind === 't' && x.done ? 'success' : undefined, kind === 't' ? statuses[taskStatus(x)].icon : '📝', true)]);
+        kind !== 'n' && statusOf(x) === 'done' ? 'success' : undefined, kind !== 'n' ? statuses[statusOf(x)].icon : '📝', true)]);
     }
     const navigation = [];
     if (page > 0) navigation.push(button('Назад', `${filter}:${kind}:${page - 1}`, undefined, '⬅'));
     if ((page + 1) * size < visible.length) navigation.push(button('Далее', `${filter}:${kind}:${page + 1}`, undefined, '➡'));
     if (navigation.length) rows.push(navigation);
-    rows.push([button(kind === 't' ? 'Новая задача' : 'Новая заметка', `add:${kind}`, 'primary')]);
-    rows.push([button(kind === 't' ? 'Заметки' : 'Задачи', kind === 't' ? 'list:n' : 'list:t'), button('Главное меню', 'menu')]);
+    if (kind !== 'h') rows.push([button(kind === 't' ? 'Новая задача' : 'Новая заметка', `add:${kind}`, 'primary')]);
+    rows.push([button(kind === 't' ? 'Привычки' : 'Задачи', kind === 't' ? 'list:h' : 'list:t'), button('Главное меню', 'menu')]);
     const heading = translate(locale, label[kind]);
     const counts = kind === 't' ? `${translate(locale, 'Открытые')} ${all.length - completed}  ·  ${translate(locale, 'Готовые')} ${completed}` : `${translate(locale, 'Всего')} ${all.length}`;
     const detail = visible.length ? `${counts}\n${page + 1} / ${Math.ceil(visible.length / size)}` : `${counts}\n\n${translate(locale, 'Здесь пока пусто.')}`;
     await send(user, `${heading}\n\n${detail}`, keyboard(...rows), true, { title: heading, meta: detail });
   }
-  async function show(user, account, kind, id) {
+  async function show(user, account, kind, id, requestedDate) {
     const item = await repo.read(account, names[kind], id);
-    if (!item || item.record.deleted) return send(user, 'Запись не найдена.');
+    if (!item || item.record.deleted || !matchesKind(item.record, kind)) return send(user, 'Запись не найдена.');
     const record = item.record;
     const locale = await language.get(user);
-    const status = kind === 't' ? taskStatus(record) : null;
+    const date = record.repeat && requestedDate && occursOn(record, requestedDate) ? requestedDate : occurrenceDate(record, now());
+    const status = kind !== 'n' ? taskStatus(record, date) : null;
     const rows = [];
-    if (kind === 't' && !record.repeat && record.kind === 'task') {
-      const select = key => button(statuses[key].label, `status:${kind}:${id}:${key}`,
+    if (record.repeat && date && kind !== 'n') {
+      const previous = occurrences(record, addDays(date, -400), addDays(date, -1)).at(-1);
+      const next = occurrences(record, addDays(date, 1), addDays(date, 400))[0];
+      const nav = [];
+      if (previous) nav.push(button(previous, dateButton(kind, id, previous), undefined, '⬅'));
+      if (next) nav.push(button(next, dateButton(kind, id, next), undefined, '➡'));
+      if (nav.length) rows.push(nav);
+    }
+    if ((kind === 't' && (!record.repeat || date)) || (kind === 'h' && record.repeat && date)) {
+      const select = key => button(statuses[key].label, record.repeat
+        ? `os:${kind}:${id}:${encodeDate(date)}:${statusCode[key]}` : `status:${kind}:${id}:${key}`,
         key === status ? (key === 'done' ? 'success' : 'primary') : undefined, statuses[key].icon);
-      rows.push([select('todo'), select('progress')], [select('done'), select('postponed')]);
+      if (kind === 'h') rows.push([select('todo'), select('done')]);
+      else rows.push([select('todo'), select('progress')], [select('done'), select('postponed')]);
     }
     rows.push([button('Изменить название', `rename:${kind}:${id}`), button('Изменить текст', `${kind === 'n' ? 'body' : 'description'}:${kind}:${id}`, undefined, '✏')]);
     if (kind === 't') rows.push([button('Приоритет', `priority:${kind}:${id}`, undefined, '🚩')]);
     rows.push([button('Удалить', `askdelete:${kind}:${id}`, 'danger'), back(kind)]);
     rows.push([button('Главное меню', 'menu')]);
-    const statusText = status ? statuses[status].icon + ' ' + translate(locale, status === 'done' ? 'Выполненная задача' : statuses[status].label) : '📝 ' + translate(locale, 'Заметка');
-    const meta = kind === 't' ? `${statusText} · ${translate(locale, priorities[record.priority] ?? priorities[0])}${record.date ? ' · ' + record.date : ''}` : statusText;
+    const statusText = status ? statuses[status].icon + ' ' + translate(locale, status === 'done' && kind === 't' ? 'Выполненная задача' : statuses[status].label) : '📝 ' + translate(locale, 'Заметка');
+    const meta = kind === 't' ? `${statusText} · ${translate(locale, priorities[record.priority] ?? priorities[0])}${date ? ' · ' + date : ''}` : kind === 'h' ? `${statusText}${date ? ' · ' + date : ''}` : statusText;
     const title = record.title || translate(locale, 'Без названия');
     const body = String((kind === 'n' ? record.body : record.note) || '').slice(0, 3500);
     const text = `${title}\n\n${meta}${body ? '\n\n' + body : ''}`.slice(0, 3900);
@@ -157,12 +192,18 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
   }
   async function mutate(user, account, kind, id, action, value) {
     const item = await repo.read(account, names[kind], id);
-    if (!item || item.record.deleted) return send(user, 'Запись не найдена.');
-    const changed = changeRecord(names[kind], item.record, action, value, now());
+    if (!item || item.record.deleted || !matchesKind(item.record, kind)) return send(user, 'Запись не найдена.');
+    let changed;
+    try {
+      changed = changeRecord(names[kind], item.record, action, value, now());
+    } catch (error) {
+      if (error?.message === 'unsupported_task') return show(user, account, kind, id);
+      throw error;
+    }
     // update must reject if the version changed, preserving concurrent edits.
     await repo.update(account, names[kind], id, changed, item.version, action);
     if (action === 'delete') return list(user, account, kind);
-    if (['toggle', 'status', 'priority'].includes(action)) return show(user, account, kind, id);
+    if (['toggle', 'status', 'priority', 'occurrenceStatus'].includes(action)) return show(user, account, kind, id, value?.date);
     await send(user, 'Сохранено.', keyboard([button('Открыть запись', `open:${kind}:${id}`)], [back(kind), button('Главное меню', 'menu')]));
   }
   async function message(message) {
@@ -205,7 +246,8 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const user = query?.from?.id;
     if (!Number.isSafeInteger(user) || query?.message?.chat?.type !== 'private' || query.message.chat.id !== user || typeof query.data !== 'string') return;
     await api.answerCallbackQuery({ callback_query_id: query.id });
-    const [action, kind, id, extra, excess] = query.data.split(':');
+    const [action, kind, id, extra, excess, invalid] = query.data.split(':');
+    if (invalid !== undefined) return;
     if (action === 'lang' && (kind === 'ru' || kind === 'en') && !id && !extra) {
       await language.set(user, kind);
       await state.delete(user);
@@ -224,12 +266,15 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (action === 'linkcheck' && !kind) {
       return send(user, await connected(user) ? 'Аккаунт Okto подключён.' : 'В Okto ещё не подтверждено подключение.');
     }
-    if (!names[kind] || excess !== undefined || (id && !idPattern.test(id))) return;
+    if (!Object.hasOwn(names, kind) || (id && !idPattern.test(id))) return;
+    if (excess !== undefined && !(action === 'os' && ['t', 'h'].includes(kind) && decodeDate(extra) && /^[tpsd]$/.test(excess))) return;
     if (extra !== undefined && !((action === 'status' && kind === 't' && Object.hasOwn(statuses, extra)) ||
-      (action === 'priority' && kind === 't' && /^[0-3]$/.test(extra)))) return;
+      (action === 'priority' && kind === 't' && /^[0-3]$/.test(extra)) ||
+      (action === 'open' && ['t', 'h'].includes(kind) && decodeDate(extra)) ||
+      (action === 'os' && excess !== undefined && decodeDate(extra)))) return;
     const account = await requireAccount(user);
     if (!account) return;
-    if (action === 'capture' && id) {
+    if (action === 'capture' && id && kind !== 'h') {
       const draft = await state.get(user);
       if (draft?.action !== 'capture' || draft.id !== id) return send(user, 'Текст больше не ожидает сохранения.');
       const paragraphs = kind === 't' ? draft.text.split(/\r?\n[ \t]*\r?\n+/).map(p => p.trim()).filter(Boolean) : [draft.text];
@@ -245,22 +290,28 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       return send(user, 'Добавлено.');
     }
     if ((action === 'list' || (kind === 't' && ['active', 'completed', 'todo', 'progress', 'postponed'].includes(action))) && (!id || /^\d{1,5}$/.test(id))) { await state.delete(user); return list(user, account, kind, action, Number(id || 0)); }
-    if (action === 'add' && !id) { await state.set(user, { action, kind }); return send(user, 'Отправьте название. /cancel — отмена.', keyboard([button('Отмена', 'menu', undefined, '❌'), back(kind)])); }
+    if (action === 'add' && !id && kind !== 'h') { await state.set(user, { action, kind }); return send(user, 'Отправьте название. /cancel — отмена.', keyboard([button('Отмена', 'menu', undefined, '❌'), back(kind)])); }
     if (!id) return;
-    if (action === 'open') { await state.delete(user); return show(user, account, kind, id); }
+    if (action === 'open') { await state.delete(user); return show(user, account, kind, id, decodeDate(extra)); }
+    if (action === 'os' && excess !== undefined) {
+      await state.delete(user);
+      const status = Object.keys(statusCode).find(key => statusCode[key] === excess);
+      if (kind === 'h' && !['todo', 'done'].includes(status)) return;
+      return mutate(user, account, kind, id, 'occurrenceStatus', { date: decodeDate(extra), status });
+    }
     if (action === 'status' && extra !== undefined) { await state.delete(user); return mutate(user, account, kind, id, 'status', extra); }
     if (action === 'priority' && kind === 't') {
       await state.delete(user);
       if (extra !== undefined) return mutate(user, account, kind, id, 'priority', Number(extra));
       const item = await repo.read(account, 'tasks', id);
-      if (!item || item.record.deleted) return send(user, 'Запись не найдена.');
+      if (!item || item.record.deleted || !matchesKind(item.record, kind)) return send(user, 'Запись не найдена.');
       const choose = value => button(priorities[value], `priority:t:${id}:${value}`, value === item.record.priority ? 'primary' : undefined, value === item.record.priority ? '✅' : undefined);
       return send(user, 'Выберите приоритет', keyboard([choose(0), choose(1)], [choose(2), choose(3)], [button('Отмена', `open:t:${id}`, undefined, '❌')]));
     }
     if (action === 'askdelete') return send(user, 'Удалить эту запись?', keyboard([button('Да, удалить', `delete:${kind}:${id}`, 'danger'), button('Отмена', `open:${kind}:${id}`, undefined, '❌')]));
-    if (action === 'rename' || (action === 'body' && kind === 'n') || (action === 'description' && kind === 't')) {
+    if (action === 'rename' || (action === 'body' && kind === 'n') || (action === 'description' && ['t', 'h'].includes(kind))) {
       const item = await repo.read(account, names[kind], id);
-      if (!item || item.record.deleted) return send(user, 'Запись не найдена.');
+      if (!item || item.record.deleted || !matchesKind(item.record, kind)) return send(user, 'Запись не найдена.');
       await state.set(user, { action, kind, id }); return send(user, action === 'body' || action === 'description' ? 'Отправьте новый текст. /cancel — отмена.' : 'Отправьте новое название. /cancel — отмена.', keyboard([button('Отмена', `open:${kind}:${id}`, undefined, '❌')]));
     }
     if (action === 'delete' || (action === 'toggle' && kind === 't')) return mutate(user, account, kind, id, action, null);

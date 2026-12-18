@@ -15,13 +15,15 @@ class Router {
   constructor() {
     window.addEventListener('hashchange', () => {
       const r = parse();
-      if (r === 'tasks') this.tab = 'tasks';
+      if (r === 'tasks' || r === 'habits') this.tab = r;
       this.route = r === 'tasks' ? 'habits' : r;
     });
   }
   go(r: Route) {
-    if (r === 'tasks') { this.tab = 'tasks'; r = 'habits'; }
-    if (r !== this.route) { this.route = r; location.hash = r === 'home' ? '/' : `/${r}`; }
+    if (r === 'tasks' || r === 'habits') this.tab = r;
+    this.route = r === 'tasks' ? 'habits' : r;
+    const hash = r === 'home' ? '#/' : `#/${r}`;
+    if (location.hash !== hash) location.hash = hash;
   }
 }
 

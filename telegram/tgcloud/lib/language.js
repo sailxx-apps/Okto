@@ -1,4 +1,5 @@
 const english = new Map([
+  ["Привычки","Habits"],
   ["Далее","Next"],
   ["Надо выполнить","To do"], ["В процессе","In progress"], ["Отложено","Postponed"], ["Открытые","Open"],
   ["Приоритет","Priority"], ["Без приоритета","No priority"], ["Низкий","Low"], ["Средний","Medium"], ["Высокий","High"],
