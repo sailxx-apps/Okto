@@ -108,7 +108,7 @@ export function firebaseRepository(env, storage) {
       const result = await request(auth, '/' + uidPath(uid) + ':runQuery', 'POST', { structuredQuery: {
         from: [{ collectionId: type }],
         where: { fieldFilter: { field: { fieldPath: 'deleted' }, op: 'EQUAL', value: { booleanValue: false } } },
-        limit: 20,
+        limit: 100,
       } });
       return result.filter(entry => entry.document).map(entry => ({
         ...record(entry.document), id: entry.document.name.split('/').at(-1),
@@ -122,7 +122,7 @@ export function firebaseRepository(env, storage) {
       await request(auth, '/' + path(uid, type) + '?documentId=' + segment(id), 'POST', { fields: fields(value) }, [409]);
     },
     async update({ uid, auth }, type, id, value, version, action) {
-      const masks = { rename: ['title'], body: ['body'], delete: ['deleted'], toggle: ['done', 'doneAt'] };
+      const masks = { rename: ['title'], body: ['body'], delete: ['deleted'], toggle: ['done', 'doneAt', 'workflowStatus'], status: ['done', 'doneAt', 'workflowStatus'], priority: ['priority'], description: ['note'] };
       const keys = [...masks[action], 'updatedAt'];
       const query = new URLSearchParams({ 'currentDocument.updateTime': version });
       for (const k of keys) query.append('updateMask.fieldPaths', k);

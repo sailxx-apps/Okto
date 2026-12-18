@@ -26,11 +26,22 @@ export function changeRecord(collection, record, action, value, now = Date.now()
     return { ...record, body: value, updatedAt };
   }
   if (action === 'delete') return { ...record, deleted: true, updatedAt };
-  if (action === 'toggle' && collection === 'tasks') {
+  if (action === 'description' && collection === 'tasks') {
+    if (typeof value !== 'string' || value.length > 4000) throw new Error('invalid_text');
+    return { ...record, note: value, updatedAt };
+  }
+  if (action === 'priority' && collection === 'tasks') {
+    if (![0, 1, 2, 3].includes(value)) throw new Error('invalid_action');
+    return { ...record, priority: value, updatedAt };
+  }
+  if ((action === 'toggle' || action === 'status') && collection === 'tasks') {
     // Repeating tasks use date-specific completion, so an ordinary toggle is unsafe.
     if (record.repeat || record.kind !== 'task') throw new Error('unsupported_task');
-    const done = !record.done;
-    return { ...record, done, doneAt: done ? now : null, updatedAt };
+    const status = action === 'toggle' ? (record.done ? 'todo' : 'done') : value;
+    if (!['todo', 'progress', 'postponed', 'done'].includes(status)) throw new Error('invalid_action');
+    const done = status === 'done';
+    return { ...record, workflowStatus: done ? 'todo' : status, done,
+      doneAt: done ? (record.done ? record.doneAt ?? now : now) : null, updatedAt };
   }
   throw new Error('invalid_action');
 }
