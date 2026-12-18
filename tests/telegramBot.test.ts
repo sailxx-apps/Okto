@@ -87,3 +87,21 @@ it('offers two languages on first start, saves the choice and localizes later ac
   await t.click(3, 'lang:ru');
   expect(t.messages.at(-1).text).toBe('Okto — задачи и заметки.');
 });
+
+it('keeps linked accounts connected and captures paragraphs as tasks or a single note', async () => {
+  const t = setup();
+  await t.msg(1, '/start');
+  expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual(['list:t', 'list:n']);
+  await t.msg(1, 'First task\n\nSecond task\n\nThird task');
+  expect(t.docs.size).toBe(0);
+  await t.click(1, 'capture:t:id1');
+  expect([...t.docs.values()].map(d => d.record.title)).toEqual(['First task', 'Second task', 'Third task']);
+  await t.click(1, 'capture:t:id1');
+  expect(t.docs.size).toBe(3);
+  await t.msg(1, 'Note title\n\nNote body');
+  await t.click(1, 'capture:n:id2');
+  expect(t.docs.get('user1/notes/id2-0').record).toMatchObject({ title: 'Note title', body: 'Note title\n\nNote body' });
+  t.links.delete(1);
+  await t.msg(1, '/start');
+  expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toContain('link');
+});

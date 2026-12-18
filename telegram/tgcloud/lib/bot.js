@@ -9,15 +9,16 @@ const label = { t: 'Задачи', n: 'Заметки' };
 const empty = { t: 'Задач пока нет.', n: 'Заметок пока нет.' };
 const button = (text, callback_data) => ({ text, callback_data });
 const keyboard = (...rows) => ({ inline_keyboard: rows });
-const menu = () => keyboard([button('Задачи', 'list:t'), button('Заметки', 'list:n')], [button('Подключение', 'link')]);
+const menu = linked => keyboard([button('Задачи', 'list:t'), button('Заметки', 'list:n')], ...(!linked ? [[button('Подключение', 'link')]] : []));
 const back = kind => button('Назад', `list:${kind}`);
 const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').slice(0, 60);
 const idPattern = /^[A-Za-z0-9_-]{1,40}$/;
 
 export function createBot({ api, state, language, repo, randomId, now = Date.now }) {
   let pack;
-  async function send(chat, text, reply_markup = menu(), recordText = false) {
+  async function send(chat, text, reply_markup, recordText = false) {
     const locale = await language.get(chat);
+    reply_markup ??= menu(Boolean(await connected(chat)));
     if (!recordText) text = translate(locale, text);
     reply_markup = keyboard(...reply_markup.inline_keyboard.map(row => row.map(b =>
       b.callback_data.startsWith('open:') ? b : { ...b, text: translate(locale, b.text) })));
@@ -36,10 +37,11 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       const symbol = {
         'list:t': '📋', 'list:n': '📝', add: '➕', rename: '✏', body: '✏',
         askdelete: '🗑', delete: '🗑', toggle: '✅',
+        'capture:t': '📋', 'capture:n': '📝',
       };
       const rows = reply_markup.inline_keyboard.map(row => row.map(b => {
         const action = b.callback_data;
-        const id = icons.get(symbol[action] ?? symbol[action.split(':')[0]]);
+        const id = icons.get(symbol[action] ?? symbol[action.split(':').slice(0, 2).join(':')] ?? symbol[action.split(':')[0]]);
         return id ? { ...b, icon_custom_emoji_id: id } : b;
       }));
       reply_markup = { inline_keyboard: rows };
@@ -55,7 +57,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
   }
   async function requireAccount(user) {
     const account = await connected(user);
-    if (!account) await send(user, 'Сначала подключите аккаунт Okto. Пароль в чат отправлять не нужно.');
+    if (!account) await send(user, 'Сначала подключите аккаунт Okto. Пароль в чат отправлять не нужно.', menu(false));
     return account;
   }
   async function list(user, account, kind) {
@@ -89,10 +91,19 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const input = message.text;
     if (!await language.get(user) || /^\/language(?:@\w+)?(?:\s|$)/.test(input)) return chooseLanguage(user);
     if (/^\/(start|menu)(?:@\w+)?(?:\s|$)/.test(input) || input === '/cancel') {
-      await state.delete(user); return send(user, 'Okto — задачи и заметки.', menu());
+      await state.delete(user); return send(user, 'Okto — задачи и заметки.');
     }
     const draft = await state.get(user);
-    if (!draft) return send(user, 'Выберите действие.', menu());
+    if (!draft || draft.action === 'capture') {
+      if (!input.trim() || input.startsWith('/')) return send(user, 'Выберите действие.');
+      if (!await requireAccount(user)) return;
+      const id = randomId();
+      await state.set(user, { action: 'capture', id, text: input.trim() });
+      return send(user, 'Куда сохранить текст?', keyboard(
+        [button('В задачи', `capture:t:${id}`), button('В заметки', `capture:n:${id}`)],
+        [button('Отмена', 'menu')],
+      ));
+    }
     const account = await requireAccount(user);
     if (!account) { await state.delete(user); return; }
     try {
@@ -121,7 +132,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       return send(user, 'Okto — задачи и заметки.');
     }
     if (!await language.get(user)) return chooseLanguage(user);
-    if (action === 'menu' && !kind) { await state.delete(user); return send(user, 'Главное меню.', menu()); }
+    if (action === 'menu' && !kind) { await state.delete(user); return send(user, 'Главное меню.'); }
     if (action === 'link' && !kind) {
       if (await connected(user)) return send(user, 'Okto уже подключён. Отключить Telegram можно в настройках аккаунта Okto.');
       if (!repo.beginLink) return send(user, 'Подключение аккаунта пока недоступно.');
@@ -135,6 +146,21 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (!names[kind] || extra || (id && !idPattern.test(id))) return;
     const account = await requireAccount(user);
     if (!account) return;
+    if (action === 'capture' && id) {
+      const draft = await state.get(user);
+      if (draft?.action !== 'capture' || draft.id !== id) return send(user, 'Текст больше не ожидает сохранения.');
+      const paragraphs = kind === 't' ? draft.text.split(/\r?\n[ \t]*\r?\n+/).map(p => p.trim()).filter(Boolean) : [draft.text];
+      for (const [index, paragraph] of paragraphs.entries()) {
+        const recordId = `${id}-${index}`;
+        const title = paragraph.split(/\r?\n/, 1)[0].slice(0, 200).trim();
+        const record = createRecord(names[kind], recordId, title, now());
+        if (kind === 'n') record.body = paragraph;
+        else if (paragraph !== title) record.note = paragraph;
+        await repo.create(account, names[kind], recordId, record);
+      }
+      await state.delete(user);
+      return send(user, 'Добавлено.');
+    }
     if (action === 'list' && !id) { await state.delete(user); return list(user, account, kind); }
     if (action === 'add' && !id) { await state.set(user, { action, kind }); return send(user, 'Отправьте название. /cancel — отмена.'); }
     if (!id) return;
