@@ -56,7 +56,7 @@ const ru = {
   rowTime: 'Время', rowMode: 'Режим', rowStep: 'Шаг', undoLast: 'Отменить последнее', resetKey: 'Сброс', newCounter: 'Новый счётчик',
   // tasks
   task: 'Задача', tasks: 'Задачи', todayOf: (a: number, b: number) => `Сегодня ${a} из ${b}`,
-  fToday: 'Сегодня', fUpcoming: 'Предстоящие', fAll: 'Все', fNoDate: 'Без даты', fDone: 'Выполненные',
+  fToday: 'Сегодня', fUpcoming: 'Предстоящие', fAll: 'Все', fNoDate: 'Без даты', fDone: 'Готовые', statusTodo: 'Надо выполнить', statusProgress: 'В процессе', statusPostponed: 'Отложено', fPostponed: 'Отложенные', statusDone: 'Выполнено', taskStatus: 'Статус задачи',
   addList: 'Список', newList: 'Новый список', editList: 'Список', overdue: 'Просрочено',
   emptyToday: 'На сегодня всё', emptyHint: 'Нажмите +, чтобы добавить задачу', emptyList: 'Здесь пока пусто',
   taskDone: 'Выполнено', undoAction: 'Отменить', taskDeleted: 'Задача удалена', tomorrow: 'Завтра', yesterday: 'Вчера', today: 'Сегодня',
@@ -146,7 +146,7 @@ const en: typeof ru = {
   focusOn: 'Focus on task', unlinkTask: 'Unlink task',
   rowTime: 'Time', rowMode: 'Mode', rowStep: 'Step', undoLast: 'Undo last', resetKey: 'Reset', newCounter: 'New counter',
   task: 'Task', tasks: 'Tasks', todayOf: (a, b) => `Today ${a} of ${b}`,
-  fToday: 'Today', fUpcoming: 'Upcoming', fAll: 'All', fNoDate: 'No date', fDone: 'Completed',
+  fToday: 'Today', fUpcoming: 'Upcoming', fAll: 'All', fNoDate: 'No date', fDone: 'Completed', statusTodo: 'To do', statusProgress: 'In progress', statusPostponed: 'Postponed', fPostponed: 'Postponed', statusDone: 'Done', taskStatus: 'Task status',
   addList: 'List', newList: 'New list', editList: 'List', overdue: 'Overdue',
   emptyToday: 'All done for today', emptyHint: 'Tap + to add a task', emptyList: 'Nothing here yet',
   taskDone: 'Completed', undoAction: 'Undo', taskDeleted: 'Task deleted', tomorrow: 'Tomorrow', yesterday: 'Yesterday', today: 'Today',

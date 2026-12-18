@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './Icon.svelte';
+  import { taskStatus, statusOption } from '../lib/taskWorkflow';
   import { store } from '../lib/store.svelte';
   import { addDays, startOfWeek, weekday } from '../lib/date';
   import { fmtWeekdayShort, relDay } from '../lib/i18n';
@@ -9,9 +10,10 @@
   let { task, date, showDate = false, compact = false }: { task: Task; date: string | null; showDate?: boolean; compact?: boolean } = $props();
 
   const done = $derived(isDoneOn(task, date ?? ''));
+  const status = $derived(statusOption(taskStatus(task, date)));
   const list = $derived(store.listOf(task));
   const subDone = $derived(task.subtasks.filter((s) => s.done).length);
-  const overdue = $derived(!task.repeat && !task.done && task.date !== null && task.date < store.today);
+  const overdue = $derived(!task.repeat && !task.done && task.workflowStatus !== 'postponed' && task.date !== null && task.date < store.today);
   const dateLabel = $derived(date ? relDay(store.lang, date, store.today, addDays(store.today, 1), addDays(store.today, -1)) : '');
   const frequency = $derived.by(() => {
     const r = task.repeat;
@@ -84,7 +86,7 @@
     onclick={openEditor}
   >
     <button
-      type="button" class="check" style:--p={PRIORITY_COLORS[task.priority]}
+      type="button" class="check" style:--p={task.kind === 'task' && done ? status.color : PRIORITY_COLORS[task.priority]}
       aria-label={store.t('taskDone')} aria-pressed={done}
       onclick={(e) => { e.stopPropagation(); store.toggleDone(task, date); }}
     >
@@ -97,6 +99,9 @@
           {#if showDate && dateLabel}{dateLabel}{#if task.start} · {/if}{/if}{task.start ?? ''}
         </span>
       </div>
+      {#if task.kind === 'task'}
+        <button type="button" class="status-badge" style:--status-color={status.color} aria-label={store.t('taskStatus')} onclick={(e) => { e.stopPropagation(); openEditor(); }}><Icon name={status.icon} size={14} />{store.t(status.label)}</button>
+      {/if}
       {#if compact}
         <div class="line2">
           {#if list}<span class="lst" style:--c={list.color}>{list.name}</span>{/if}
@@ -119,6 +124,8 @@
 </div>
 
 <style>
+  .status-badge { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 2px 8px; margin-top: 5px; border-radius: 8px; background: color-mix(in srgb, var(--status-color) 13%, transparent); color: var(--ink); font-size: 12px; font-weight: 600; touch-action: manipulation; }
+  .status-badge :global(svg) { color: var(--status-color); }
   /* Each task is a card with a colour bar: its own colour, or its list's. */
   .row-wrap { position: relative; overflow: hidden; border-radius: 16px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
   .row-wrap::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 5px; background: var(--tc); pointer-events: none; }

@@ -9,6 +9,7 @@
   import { instancesInRange, isDoneOn, occurrences, type Instance } from '../lib/recurrence';
   import { dayTaskStats, overdue } from '../lib/stats';
   import type { Task } from '../lib/model';
+  import { taskStatus } from '../lib/taskWorkflow';
 
   type Group = { key: string; label: string; late?: boolean; items: Instance[]; showDate?: boolean };
 
@@ -57,27 +58,33 @@
 
   const groups = $derived.by((): Group[] => {
     const tasks = all;
+    const active = tasks.filter(t => t.workflowStatus !== 'postponed');
     const today = store.today;
     if (filter === 'today') {
-      const late = overdue(tasks, today);
+      const late = overdue(active, today);
       const out: Group[] = [];
       if (late.length) out.push({ key: 'late', label: store.t('overdue'), late: true, showDate: true, items: late.map((t) => ({ task: t, date: t.date! })).sort((a, b) => a.date.localeCompare(b.date)) });
-      out.push({ key: 'today', label: fmtLongDay(store.lang, today), items: instancesInRange(tasks, today, today).sort(byTime) });
+      out.push({ key: 'today', label: fmtLongDay(store.lang, today), items: instancesInRange(active, today, today).filter(i => !isDoneOn(i.task, i.date)).sort(byTime) });
       return out;
     }
-    if (filter === 'upcoming') return datedGroups(instancesInRange(tasks, addDays(today, 1), addDays(today, 14)));
-    if (filter === 'nodate') return [{ key: 'none', label: '', items: tasks.filter((t) => !t.date && !t.done).map((t) => ({ task: t, date: '' })).sort(byTime) }];
+    if (filter === 'upcoming') return datedGroups(instancesInRange(active, addDays(today, 1), addDays(today, 14)).filter(i => !isDoneOn(i.task, i.date)));
+    if (filter === 'nodate') return [{ key: 'none', label: '', items: active.filter((t) => !t.date && !t.done).map((t) => ({ task: t, date: '' })).sort(byTime) }];
     if (filter === 'done') {
-      const done = tasks.filter((t) => !t.repeat && t.done).sort((a, b) => (b.doneAt ?? 0) - (a.doneAt ?? 0)).slice(0, 200);
-      return [{ key: 'done', label: '', showDate: true, items: done.map((t) => ({ task: t, date: t.date ?? '' })) }];
+      const done = tasks.flatMap(t => t.repeat ? t.doneDates.map(date => ({ task: t, date })) : t.done ? [{ task: t, date: t.date ?? '' }] : [])
+        .sort((a, b) => (b.task.repeat ? Date.parse(b.date) : b.task.doneAt ?? 0) - (a.task.repeat ? Date.parse(a.date) : a.task.doneAt ?? 0)).slice(0, 200);
+      return [{ key: 'done', label: '', showDate: true, items: done }];
     }
-    const pool = filter.startsWith('list:') ? tasks.filter((t) => t.listId === filter.slice(5)) : tasks;
+    if (filter === 'todo' || filter === 'progress' || filter === 'postponed') {
+      return datedGroups(pending(tasks).filter(i => taskStatus(i.task, i.date) === filter));
+    }
+    const pool = filter.startsWith('list:') ? active.filter((t) => t.listId === filter.slice(5)) : active;
     return datedGroups(pending(pool));
   });
 
   const isEmpty = $derived(groups.every((g) => g.items.length === 0));
-  const filters: [string, 'fToday' | 'fUpcoming' | 'fAll' | 'fNoDate' | 'fDone'][] = [
-    ['today', 'fToday'], ['upcoming', 'fUpcoming'], ['all', 'fAll'], ['nodate', 'fNoDate'], ['done', 'fDone'],
+  const filters: [string, 'fToday' | 'fUpcoming' | 'fAll' | 'fNoDate' | 'fDone' | 'statusTodo' | 'statusProgress' | 'fPostponed'][] = [
+    ['all', 'fAll'], ['todo', 'statusTodo'], ['progress', 'statusProgress'], ['postponed', 'fPostponed'], ['done', 'fDone'],
+    ['today', 'fToday'], ['upcoming', 'fUpcoming'], ['nodate', 'fNoDate'],
   ];
 
   function pickList(id: string) {
