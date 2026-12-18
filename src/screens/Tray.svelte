@@ -2,6 +2,7 @@
   import Icon from '../components/Icon.svelte';
   import Account from '../components/Account.svelte';
   import Sheet from '../components/Sheet.svelte';
+  import NoteEditor from '../components/NoteEditor.svelte';
   import { store } from '../lib/store.svelte';
   import { sync } from '../lib/sync.svelte';
   import { instancesInRange, isDoneOn } from '../lib/recurrence';
@@ -9,6 +10,7 @@
   import { newTask, PRIORITY_COLORS, type Task } from '../lib/model';
   import { localDateTimeValue, scheduledTrayReminders, trayReminderBridge } from '../lib/trayReminders';
   let accountOpen = $state(false);
+  let tab = $state<'tasks' | 'notes'>('tasks');
 
   let title = $state('');
   let opened = $state<string | null>(null);
@@ -16,7 +18,7 @@
   type Schedule = { priority: Task['priority']; date: string; start: string; deadline: string };
   const emptySchedule = (date = ''): Schedule => ({ priority: 0, date, start: '', deadline: '' });
   let next = $state(emptySchedule());
-  let edit = $state<{ id: string; schedule: Schedule } | null>(null);
+  let edit = $state<{ id: string; title: string; schedule: Schedule } | null>(null);
   const tasks = $derived(store.tasks.filter((t) => t.kind === 'task'));
   const items = $derived([
     ...overdue(tasks, store.today).map((t) => ({ task: t, date: t.date!, late: true })),
@@ -27,6 +29,7 @@
   const upcoming = $derived(tasks.filter((t) => !t.done && t.date && t.date > store.today)
     .sort((a, b) => a.date!.localeCompare(b.date!) || (a.start ?? '').localeCompare(b.start ?? ''))
     .map((task) => ({ task, date: task.date!, late: false })));
+  const undated = $derived(tasks.filter((t) => !t.date).map((task) => ({ task, date: '', late: false })));
   const dayLabel = $derived(new Date(`${store.today}T12:00`).toLocaleDateString(store.lang, { weekday: 'short', day: 'numeric', month: 'short' }));
   const doneCount = $derived(items.filter((i) => isDoneOn(i.task, i.date)).length);
 
@@ -43,7 +46,7 @@
     const start = schedule.start || null;
     return {
       priority: schedule.priority,
-      date: schedule.date || store.today,
+      date: schedule.date || (task ? null : store.today),
       start,
       reminder: start ? task?.reminder ?? 0 : null,
       deadlineAt: schedule.deadline ? new Date(schedule.deadline).getTime() : undefined,
@@ -61,22 +64,22 @@
   }
 
   function editSchedule(task: Task) {
-    edit = { id: task.id, schedule: {
-      priority: task.priority, date: task.date ?? store.today, start: task.start ?? '', deadline: localDateTimeValue(task.deadlineAt),
+    edit = { id: task.id, title: task.title, schedule: {
+      priority: task.priority, date: task.date ?? '', start: task.start ?? '', deadline: localDateTimeValue(task.deadlineAt),
     } };
   }
 
   function saveSchedule(e: SubmitEvent, task: Task) {
     e.preventDefault();
-    if (!edit || edit.id !== task.id) return;
-    store.saveTask({ ...task, ...values(edit.schedule, task) });
+    if (!edit || edit.id !== task.id || !edit.title.trim()) return;
+    store.saveTask({ ...task, title: edit.title.trim(), ...values(edit.schedule, task) });
     edit = null;
   }
 </script>
 
 {#snippet fields(schedule: Schedule)}
   <div class="t-fields">
-    <label><span>{store.t('date')}</span><input type="date" bind:value={schedule.date} required /></label>
+    <label><span>{store.t('date')}</span><input type="date" bind:value={schedule.date} /></label>
     <label><span>{store.t('time')}</span><input type="time" bind:value={schedule.start} /></label>
     <label><span>{store.t('priority')}</span>
       <select bind:value={schedule.priority}>
@@ -93,7 +96,13 @@
     <span class="t-count">{doneCount}<i>/</i>{items.length}</span>
   </header>
 
+  <div class="t-tabs" role="group" aria-label="Okto">
+    <button type="button" aria-pressed={tab === 'tasks'} onclick={() => (tab = 'tasks')}>{store.t('navTasks')}</button>
+    <button type="button" aria-pressed={tab === 'notes'} onclick={() => (tab = 'notes')}>{store.t('notes')}</button>
+  </div>
+
   <div class="t-list">
+    {#if tab === 'tasks'}
     <form class="t-add" onsubmit={add}>
       <div class="t-compose">
         <input class="t-input" aria-label={store.t('newTask')} bind:value={title} placeholder={store.t('newTask')} maxlength={200} autocomplete="off" spellcheck="false" />
@@ -109,12 +118,13 @@
       <button type="button" class="t-account" onclick={() => (accountOpen = true)}>{store.t('account')}</button>
     {/if}
 
-    {#if !items.length && !upcoming.length}<p class="t-empty">{store.t('emptyToday')}</p>{/if}
-    {#each [...items, ...upcoming] as i (i.task.id + i.date)}
+    {#if !items.length && !upcoming.length && !undated.length}<p class="t-empty">{store.t('emptyToday')}</p>{/if}
+    {#each [...items, ...upcoming, ...undated] as i (i.task.id + i.date)}
       {@const done = isDoneOn(i.task, i.date)}
       {@const key = i.task.id + i.date}
       {@const open = opened === key}
       {#if i === upcoming[0]}<h2 class="t-upcoming">{store.t('upcomingTasks')}</h2>{/if}
+      {#if i === undated[0]}<h2 class="t-upcoming">{store.t('noDate')}</h2>{/if}
       <div class="t-row" class:done class:open>
         <button type="button" class="t-check" style:--p={PRIORITY_COLORS[i.task.priority]} aria-pressed={done} aria-label={i.task.title} onclick={() => store.toggleDone(i.task, i.date)}>
           {#if done}<Icon name="check" size={14} />{/if}
@@ -140,22 +150,35 @@
         {#if open}
           {#if edit?.id === i.task.id}
             <form class="t-edit" onsubmit={(e) => saveSchedule(e, i.task)}>
+              <input class="t-edit-title" aria-label={store.t('title')} bind:value={edit.title} maxlength="200" required />
               {@render fields(edit.schedule)}
               <button class="t-action" type="submit">{store.t('save')}</button>
               <button class="t-action" type="button" onclick={() => { edit = null; }}>{store.t('close')}</button>
             </form>
           {:else}
             <button class="t-edit t-action" type="button" onclick={() => editSchedule(i.task)}>{store.t('edit')}</button>
+            {#if !i.task.repeat}<button class="t-edit t-action" type="button" onclick={() => store.deleteTask(i.task)}>{store.t('delete')}</button>{/if}
           {/if}
         {/if}
       </div>
     {/each}
+    {:else}
+      <button class="t-account" type="button" onclick={() => store.openNewNote()}><Icon name="plus" size={16} /> {store.t('newNote')}</button>
+      {#if !store.notes.length}<p class="t-empty">{store.t('notesEmpty')}</p>{/if}
+      {#each store.notes as note (note.id)}
+        <button class="t-note-row" type="button" onclick={() => store.openNote(note)}>
+          <span class="t-ttl">{note.title.trim() || note.body.trim().split('\n', 1)[0] || store.t('noteTitlePh')}</span>
+          {#if note.body}<span class="t-note">{note.body}</span>{/if}
+        </button>
+      {/each}
+    {/if}
   </div>
 </div>
 
 {#if accountOpen}
   <Sheet title={store.t('account')} onclose={() => (accountOpen = false)}><Account trayMigration={Boolean(trayReminderBridge())} /></Sheet>
 {/if}
+{#if store.noteEditor}<NoteEditor />{/if}
 
 <style>
   :global(html), :global(body) { min-width: 0; background: transparent !important; }
@@ -190,6 +213,13 @@
   .t-edit { grid-column: 2 / -1; justify-self: stretch; }
   .t-action { justify-self: start; min-height: 28px; padding: 0 8px; margin-top: 4px; border-radius: 7px; background: var(--well); font-size: 13px; }
   .t-upcoming { margin: 12px var(--gutter) 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+  .t-tabs { display: flex; gap: 4px; margin: 0 var(--gutter) 10px; padding: 3px; border-radius: 10px; background: var(--well); }
+  .t-tabs button { flex: 1; padding: 7px; border-radius: 7px; color: var(--muted); }
+  .t-tabs button[aria-pressed='true'] { background: var(--bg); color: var(--ink); font-weight: 600; }
+  .t-note-row { display: grid; gap: 4px; width: 100%; padding: 11px var(--gutter); text-align: left; border-bottom: 1px solid var(--line); }
+  .t-note-row:hover { background: var(--well); }
+  .t-note-row .t-note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .t-edit-title { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid var(--well-edge); border-radius: 8px; background: var(--bg); color: var(--ink); }
 
   .t-account { display: grid; place-items: center; width: calc(100% - 2 * var(--gutter)); margin: 4px var(--gutter) 0; height: 36px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--well-edge); font-size: 14px; font-weight: 600; color: inherit; text-decoration: none; }
 
