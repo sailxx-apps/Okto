@@ -23,10 +23,13 @@ function telegramApi(token) {
       return await call(method, params);
     } catch (error) {
       const rows = params.reply_markup?.inline_keyboard;
-      if (error.message !== 'telegram_400' || !rows?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
-      return call(method, { ...params, reply_markup: {
-        inline_keyboard: rows.map(row => row.map(({ icon_custom_emoji_id, ...button }) => button)),
-      } });
+      const customButtons = rows?.some(row => row.some(b => b.icon_custom_emoji_id));
+      const customEntities = params.entities?.some(entity => entity.type === 'custom_emoji');
+      if (error.message !== 'telegram_400' || (!customButtons && !customEntities)) throw error;
+      return call(method, { ...params,
+        ...(rows && { reply_markup: { inline_keyboard: rows.map(row => row.map(({ icon_custom_emoji_id, ...button }) => button)) } }),
+        ...(customEntities && { entities: params.entities.filter(entity => entity.type !== 'custom_emoji') }),
+      });
     }
   }
   return {

@@ -1,4 +1,5 @@
 const english = new Map([
+  ["Далее","Next"],
   ["Надо выполнить","To do"], ["В процессе","In progress"], ["Отложено","Postponed"], ["Открытые","Open"],
   ["Приоритет","Priority"], ["Без приоритета","No priority"], ["Низкий","Low"], ["Средний","Medium"], ["Высокий","High"],
   ["Выберите приоритет","Choose priority"], ["Отправьте новый текст. /cancel — отмена.","Send the new text, or send /cancel."],
