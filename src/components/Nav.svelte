@@ -13,9 +13,9 @@
 
   let { onSettings }: { onSettings: () => void } = $props();
 
-  const ALL: { route: Route; icon: string; label: 'navHome' | 'navCalls' | 'navCalendar' | 'navNotes' | 'navHabits' | 'navHealth' | 'navFinance' | 'navFocus' }[] = [
+  const ALL: { route: Route; icon: string; label: 'navHome' | 'navCalls' | 'navCalendar' | 'navNotes' | 'navTasks' | 'navHealth' | 'navFinance' | 'navFocus' }[] = [
     { route: 'home', icon: 'home', label: 'navHome' },
-    { route: 'habits', icon: 'habit', label: 'navHabits' },
+    { route: 'habits', icon: 'tasks', label: 'navTasks' },
     { route: 'calls', icon: 'call', label: 'navCalls' },
     { route: 'calendar', icon: 'calendar', label: 'navCalendar' },
     { route: 'notes', icon: 'note', label: 'navNotes' },
@@ -46,7 +46,7 @@
 
 <nav class="tabbar" aria-label="Okto" use:glassGlide>
   {#each items as it}
-    <button class="tab" type="button" aria-label={store.t(it.label)} title={store.t(it.label)} aria-current={router.route === it.route ? 'page' : undefined} onclick={() => router.go(it.route)}>
+    <button class="tab" type="button" aria-label={store.t(it.label)} title={store.t(it.label)} aria-current={router.route === it.route ? 'page' : undefined} onclick={() => router.go(it.route === 'habits' ? 'tasks' : it.route)}>
       <Icon name={it.icon} />
     </button>
   {/each}
@@ -62,7 +62,7 @@
   <div class="side-clock">{stamp}</div>
   <div class="side-nav" use:glassGlide>
   {#each items as it, i}
-    <button class="side-link" type="button" title={store.t(it.label)} aria-label={store.t(it.label)} aria-current={router.route === it.route ? 'page' : undefined} onclick={() => router.go(it.route)}>
+    <button class="side-link" type="button" title={store.t(it.label)} aria-label={store.t(it.label)} aria-current={router.route === it.route ? 'page' : undefined} onclick={() => router.go(it.route === 'habits' ? 'tasks' : it.route)}>
       <Icon name={it.icon} />
       <span>{store.t(it.label)}</span>
       <kbd>{i + 1}</kbd>

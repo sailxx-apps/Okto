@@ -36,6 +36,7 @@ export interface Task {
   reminder: number | null;
   deadlineAt?: number;
   done: boolean;
+  workflowStatus?: 'todo' | 'progress' | 'postponed';
   doneAt: number | null;
   doneDates: string[];
   skipDates: string[];
@@ -261,6 +262,7 @@ export function newTask(p: Partial<Task> | Record<string, unknown> = {}): Task {
     reminder: r.reminder === null || r.reminder === undefined ? null : int(r.reminder, 0, 10080, 0),
     ...(Number.isSafeInteger(r.deadlineAt) && r.deadlineAt > 0 && r.deadlineAt <= 8.64e15 ? { deadlineAt: r.deadlineAt } : {}),
     done: r.done === true,
+    workflowStatus: r.workflowStatus === 'progress' || r.workflowStatus === 'postponed' ? r.workflowStatus : 'todo',
     doneAt: r.doneAt == null ? null : ts(r.doneAt, now),
     doneDates: keys(r.doneDates),
     skipDates: keys(r.skipDates),
@@ -451,7 +453,7 @@ export function defaultDevice(): Device {
     stopwatch: { elapsed: 0, startedAt: null, laps: [] },
     timer: { duration: 5 * 60000, endsAt: null, remaining: null },
     pomo: { phase: 'work', round: 1, remaining: null, endsAt: null },
-    focusTask: null, calView: null, taskFilter: 'today', calZoom: 1, calExpanded: false, calFolded: false, sideFolded: false, androidSettingsOwner: null, notify: false, liveAt: 0,
+    focusTask: null, calView: null, taskFilter: 'all', calZoom: 1, calExpanded: false, calFolded: false, sideFolded: false, androidSettingsOwner: null, notify: false, liveAt: 0,
   };
 }
 
@@ -481,7 +483,7 @@ export function normDevice(raw: unknown): Device {
     },
     focusTask: typeof raw.focusTask === 'string' ? raw.focusTask : null,
     calView: ['day', 'week', 'month'].includes(raw.calView) ? raw.calView : null,
-    taskFilter: typeof raw.taskFilter === 'string' ? raw.taskFilter : 'today',
+    taskFilter: typeof raw.taskFilter === 'string' ? raw.taskFilter : 'all',
     calZoom: int(raw.calZoom, 0, CAL_ZOOM.length - 1, 1),
     calExpanded: raw.calExpanded === true,
     calFolded: raw.calFolded === true,

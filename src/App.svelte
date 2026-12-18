@@ -168,7 +168,7 @@
       if (document.querySelector('dialog[open]') || (e.target as Element)?.matches?.('input, textarea, select, [contenteditable]')) return;
       const routes = (['home', 'habits', 'calls', 'calendar', 'notes', 'health', 'finance', 'focus'] as const).filter((r) => store.shows(r));
       const n = Number(e.key);
-      if (n >= 1 && n <= routes.length) { e.preventDefault(); router.go(routes[n - 1]); }
+      if (n >= 1 && n <= routes.length) { e.preventDefault(); router.go(routes[n - 1] === 'habits' ? 'tasks' : routes[n - 1]); }
       else if ((e.key === 'n' || e.key === 'т') && router.route !== 'focus' && router.route !== 'health') { e.preventDefault(); if (router.route === 'finance') document.querySelector<HTMLInputElement>('.page form input')?.focus(); else if (router.route === 'habits' && router.tab === 'habits') store.openNewHabit(); else if (router.route === 'calls') store.openNewCall(); else if (router.route === 'notes') store.openNewNote(); else store.openNewTask(); }
     };
     document.addEventListener('keydown', onKey);

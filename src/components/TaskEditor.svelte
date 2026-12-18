@@ -1,6 +1,8 @@
 <script lang="ts">
   import { untrack, onMount } from 'svelte';
   import Sheet from './Sheet.svelte';
+  import TaskStatusPicker from './TaskStatusPicker.svelte';
+  import { taskStatus, taskStatusPatch, type TaskStatus } from '../lib/taskWorkflow';
   import Icon from './Icon.svelte';
   import MiniMonth from './MiniMonth.svelte';
   import Attachments from './Attachments.svelte';
@@ -24,6 +26,13 @@
   let linkText = $state(draft.link);
   const isCall = $derived(draft.kind === 'call');
   const isHabit = $derived(draft.kind === 'habit');
+  let newStatus = $state<TaskStatus>('todo');
+  const statusDate = $derived(ed.isNew ? draft.date : ed.occurrence ?? original.date);
+  const currentStatus = $derived(ed.isNew ? newStatus : taskStatus(store.allTasks.find(t => t.id === original.id) ?? original, statusDate));
+  function selectStatus(value: TaskStatus) {
+    if (ed.isNew) newStatus = value;
+    else store.setTaskStatus(original, statusDate, value);
+  }
 
   /* Files are written as soon as they are picked; ones the task never kept are dropped on close. */
   const added: string[] = [];
@@ -95,11 +104,14 @@
     draft.link = normLink(linkText);
     if (linkText.trim() && !draft.link) { store.toast(store.t('badLink')); return null; }
     if (!draft.title) { titleEl?.focus(); store.toast(store.t('titleRequired')); return null; }
-    if (ed.isNew) { store.saveTask(draft); saved = true; return draft.id; }
+    if (ed.isNew) {
+      const status = draft.kind === 'task' ? taskStatusPatch(draft, draft.date, newStatus, Date.now()) : {};
+      store.saveTask({ ...draft, ...status }); saved = true; return draft.id;
+    }
     const p = patch();
     if (!Object.keys(p).length) return original.id;
     if (isSeries) { scopeFor = 'save'; return null; }
-    store.saveTask({ ...original, ...p } as Task);
+    store.editTask(original, ed.occurrence, p, 'all');
     saved = true;
     return original.id;
   }
@@ -135,6 +147,9 @@
       onkeydown={(e) => { if (e.key === 'Enter') { e.preventDefault(); onSave(); } }}
     ></textarea>
     <textarea class="note" rows="1" maxlength="4000" aria-label={store.t('note')} placeholder={store.t('note')} bind:value={draft.note}></textarea>
+    {#if !isCall && !isHabit && (!draft.repeat || statusDate)}
+      <div class="workflow"><span class="label">{store.t('taskStatus')}</span><TaskStatusPicker value={currentStatus} onchange={selectStatus} /></div>
+    {/if}
     {#if isCall}
       <label class="field link-field"><span>{store.t('link')}</span>
         <input type="url" inputmode="url" maxlength="500" autocomplete="off" placeholder={store.t('linkPh')} bind:value={linkText} />
@@ -279,6 +294,7 @@
 </Sheet>
 
 <style>
+  .workflow { display: grid; gap: 8px; margin: 12px 0; }
   .ed { display: flex; flex-direction: column; gap: 8px; }
   .check {
     flex: 0 0 auto; width: 20px; height: 20px;

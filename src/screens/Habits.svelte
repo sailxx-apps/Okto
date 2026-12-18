@@ -12,7 +12,7 @@
   import type { Task } from '../lib/model';
 
   const tab = $derived(router.tab);
-  const setTab = (t: HabitsTab) => { router.tab = t; };
+  const setTab = (t: HabitsTab) => router.go(t);
   const week = $derived(Array.from({ length: 7 }, (_, i) => addDays(store.today, i - 6)));
   const taskStats = $derived(dayTaskStats(store.tasks.filter((t) => t.kind === 'task'), store.today));
   const weekday1 = (k: string) => new Intl.DateTimeFormat(store.lang === 'ru' ? 'ru-RU' : 'en-US', { weekday: 'narrow' }).format(new Date(`${k}T12:00:00`));
@@ -37,15 +37,15 @@
 <div class="page wide">
   <div class="page-head">
     <div>
-      <h1 class="page-title">{store.t('navHabits')}</h1>
+      <h1 class="page-title">{store.t('navTasks')}</h1>
       {#if tab === 'tasks'}<p class="page-sub">{store.t('todayOf')(taskStats.done, taskStats.total)}</p>{/if}
     </div>
     <button type="button" class="add-new" onclick={() => (tab === 'tasks' ? store.openNewTask() : store.openNewHabit())}><Icon name="plus" size={18} /><span>{store.t(tab === 'tasks' ? 'newTask' : 'newHabit')}</span></button>
   </div>
 
   <div class="seg" use:glassGlide role="tablist">
-    <button type="button" role="tab" aria-selected={tab === 'habits'} onclick={() => setTab('habits')}>{store.t('navHabits')}</button>
     <button type="button" role="tab" aria-selected={tab === 'tasks'} onclick={() => setTab('tasks')}>{store.t('tasks')}</button>
+    <button type="button" role="tab" aria-selected={tab === 'habits'} onclick={() => setTab('habits')}>{store.t('navHabits')}</button>
   </div>
 
   {#if tab === 'tasks'}

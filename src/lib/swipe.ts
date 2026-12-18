@@ -66,7 +66,7 @@ export function sectionSwipe(shown: (r: Route) => boolean): () => void {
     });
     layer.append(ghost);
     document.body.append(layer);
-    router.go(next);
+    router.go(next === 'habits' ? 'tasks' : next);
     await tick();
     window.scrollTo(0, 0);
     style('none', dx - dir * w, 1);
