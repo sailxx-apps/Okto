@@ -28,6 +28,10 @@ export function changeRecord(collection, record, action, value, now = Date.now()
     return { ...record, body: value, updatedAt };
   }
   if (action === 'delete') return { ...record, deleted: true, updatedAt };
+  if (action === 'category' && collection === 'tasks') {
+    if (!record.repeat || !['task', 'habit'].includes(value) || ![undefined, null, 'task', 'habit'].includes(record.kind)) throw new Error('unsupported_task');
+    return { ...record, kind: value, updatedAt };
+  }
   if (action === 'description' && collection === 'tasks') {
     if (typeof value !== 'string' || value.length > 4000) throw new Error('invalid_text');
     return { ...record, note: value, updatedAt };

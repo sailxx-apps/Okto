@@ -9,6 +9,10 @@ import { occurrences, occursOn } from '../../../src/lib/recurrence.ts';
 const names = { t: 'tasks', h: 'tasks', n: 'notes' };
 const label = { t: 'Задачи', h: 'Привычки', n: 'Заметки' };
 const matchesKind = (record, kind) => kind === 'n' || (kind === 'h' ? record.kind === 'habit' : [undefined, null, 'task'].includes(record.kind));
+// Habits were first supported on 2026-10-25; older repeating tasks may be routines.
+const habitsIntroducedAt = Date.parse('2026-10-25T06:26:56Z');
+const legacyHabit = record => matchesKind(record, 't') && !record.deleted && Boolean(record.repeat)
+  && Number.isFinite(record.createdAt) && record.createdAt > 0 && record.createdAt < habitsIntroducedAt;
 const button = (text, callback_data, style, icon, raw = false) => ({ text, callback_data, ...(style && { style }), ...(icon && { icon }), raw });
 const keyboard = (...rows) => ({ inline_keyboard: rows });
 const menu = linked => keyboard(
@@ -20,10 +24,10 @@ const menu = linked => keyboard(
 const back = kind => button('Назад', `list:${kind}`, undefined, '⬅');
 const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').slice(0, 60);
 const statuses = {
-  todo: { label: 'Надо выполнить', icon: '⚪' },
-  progress: { label: 'В процессе', icon: '🔵' },
-  postponed: { label: 'Отложено', icon: '⏸' },
-  done: { label: 'Выполнено', icon: '🟢' },
+  todo: { label: 'Надо выполнить', icon: '⚪', style: undefined },
+  progress: { label: 'В процессе', icon: '🔵', style: 'primary' },
+  postponed: { label: 'Отложено', icon: '⏸', style: 'danger' },
+  done: { label: 'Выполнено', icon: '🟢', style: 'success' },
 };
 const taskStatus = (task, date) => (task.repeat ? (task.doneDates ?? []).includes(date) : task.done)
   ? 'done' : task.kind !== 'habit' && ['progress', 'postponed'].includes(task.workflowStatus) ? task.workflowStatus : 'todo';
@@ -126,6 +130,18 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (!account) await send(user, 'Сначала подключите аккаунт Okto. Пароль в чат отправлять не нужно.', menu(false));
     return account;
   }
+  async function createTasks(account, id, input, indexed = false) {
+    const paragraphs = input.split(/\r?\n[ \t]*\r?\n+/).map(part => part.trim()).filter(Boolean);
+    if (!paragraphs.length) throw new Error('invalid_text');
+    const records = paragraphs.map((paragraph, index) => {
+      const recordId = paragraphs.length === 1 && !indexed ? id : `${id}-${index}`;
+      const title = paragraph.split(/\r?\n/, 1)[0].slice(0, 200).trim();
+      const record = createRecord('tasks', recordId, title, now());
+      if (paragraph !== title) record.note = paragraph;
+      return { recordId, record };
+    });
+    for (const { recordId, record } of records) await repo.create(account, 'tasks', recordId, record);
+  }
   async function list(user, account, kind, filter = 'list', page = 0) {
     const locale = await language.get(user);
     const all = (await repo.list(account, names[kind])).filter(x => !x.deleted && idPattern.test(x.id) && matchesKind(x, kind));
@@ -136,20 +152,23 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       : statuses[filter] ? all.filter(x => statusOf(x) === filter) : all;
     const size = 8;
     page = Math.max(0, Math.min(page, Math.ceil(visible.length / size) - 1));
-    const filterButton = (key, title, icon) => button(title, `${key}:t`, filter === key ? 'primary' : undefined, icon);
+    const filterButton = (key, title, icon, style) => button(
+      translate(locale, title) + (filter === key ? ' ✓' : ''), `${key}:t`, style, icon, true);
+
     const rows = kind === 't' ? [
-      [filterButton('list', 'Все', '📋'), filterButton('todo', 'Надо выполнить', '⚪')],
-      [filterButton('progress', 'В процессе', '🔵'), filterButton('postponed', 'Отложено', '⏸'), filterButton('completed', 'Готовые', '🟢')],
+      [filterButton('list', 'Все', '📋', filter === 'list' ? 'primary' : undefined), filterButton('todo', 'Надо выполнить', '⚪')],
+      [filterButton('progress', 'В процессе', '🔵', 'primary'), filterButton('postponed', 'Отложено', '⏸', 'danger'), filterButton('completed', 'Готовые', '🟢', 'success')],
     ] : [];
     for (const x of visible.slice(page * size, (page + 1) * size)) {
       rows.push([button(clean(x.title) || translate(locale, 'Без названия'), `open:${kind}:${x.id}`,
-        kind !== 'n' && statusOf(x) === 'done' ? 'success' : undefined, kind !== 'n' ? statuses[statusOf(x)].icon : '📝', true)]);
+        kind !== 'n' ? statuses[statusOf(x)].style : undefined, kind !== 'n' ? statuses[statusOf(x)].icon : '📝', true)]);
     }
     const navigation = [];
     if (page > 0) navigation.push(button('Назад', `${filter}:${kind}:${page - 1}`, undefined, '⬅'));
     if ((page + 1) * size < visible.length) navigation.push(button('Далее', `${filter}:${kind}:${page + 1}`, undefined, '➡'));
     if (navigation.length) rows.push(navigation);
     if (kind !== 'h') rows.push([button(kind === 't' ? 'Новая задача' : 'Новая заметка', `add:${kind}`, 'primary')]);
+    if (kind === 't' && all.some(legacyHabit)) rows.push([button('Перенести старые привычки', 'legacy:t', 'primary', '✅')]);
     rows.push([button(kind === 't' ? 'Привычки' : 'Задачи', kind === 't' ? 'list:h' : 'list:t'), button('Главное меню', 'menu')]);
     const heading = translate(locale, label[kind]);
     const counts = kind === 't' ? `${translate(locale, 'Открытые')} ${all.length - completed}  ·  ${translate(locale, 'Готовые')} ${completed}` : `${translate(locale, 'Всего')} ${all.length}`;
@@ -173,14 +192,15 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       if (nav.length) rows.push(nav);
     }
     if ((kind === 't' && (!record.repeat || date)) || (kind === 'h' && record.repeat && date)) {
-      const select = key => button(statuses[key].label, record.repeat
+      const select = key => button(translate(locale, statuses[key].label) + (key === status ? ' ✓' : ''), record.repeat
         ? `os:${kind}:${id}:${encodeDate(date)}:${statusCode[key]}` : `status:${kind}:${id}:${key}`,
-        key === status ? (key === 'done' ? 'success' : 'primary') : undefined, statuses[key].icon);
+        statuses[key].style, statuses[key].icon, true);
       if (kind === 'h') rows.push([select('todo'), select('done')]);
       else rows.push([select('todo'), select('progress')], [select('done'), select('postponed')]);
     }
     rows.push([button('Изменить название', `rename:${kind}:${id}`), button('Изменить текст', `${kind === 'n' ? 'body' : 'description'}:${kind}:${id}`, undefined, '✏')]);
     if (kind === 't') rows.push([button('Приоритет', `priority:${kind}:${id}`, undefined, '🚩')]);
+    if (kind !== 'n' && record.repeat) rows.push([button(kind === 't' ? 'В привычки' : 'В задачи', `category:${kind}:${id}`, undefined, kind === 't' ? '✅' : '📋')]);
     rows.push([button('Удалить', `askdelete:${kind}:${id}`, 'danger'), back(kind)]);
     rows.push([button('Главное меню', 'menu')]);
     const statusText = status ? statuses[status].icon + ' ' + translate(locale, status === 'done' && kind === 't' ? 'Выполненная задача' : statuses[status].label) : '📝 ' + translate(locale, 'Заметка');
@@ -203,6 +223,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     // update must reject if the version changed, preserving concurrent edits.
     await repo.update(account, names[kind], id, changed, item.version, action);
     if (action === 'delete') return list(user, account, kind);
+    if (action === 'category') return show(user, account, value === 'habit' ? 'h' : 't', id);
     if (['toggle', 'status', 'priority', 'occurrenceStatus'].includes(action)) return show(user, account, kind, id, value?.date);
     await send(user, 'Сохранено.', keyboard([button('Открыть запись', `open:${kind}:${id}`)], [back(kind), button('Главное меню', 'menu')]));
   }
@@ -231,7 +252,8 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       if (draft.action === 'add') {
         const id = randomId();
         if (!idPattern.test(id)) throw new Error('invalid_id');
-        await repo.create(account, names[draft.kind], id, createRecord(names[draft.kind], id, input, now()));
+        if (draft.kind === 't') await createTasks(account, id, input);
+        else await repo.create(account, names[draft.kind], id, createRecord(names[draft.kind], id, input, now()));
         await send(user, 'Добавлено.');
       } else if (['rename', 'body', 'description'].includes(draft.action) && idPattern.test(draft.id)) {
         await mutate(user, account, draft.kind, draft.id, draft.action, input);
@@ -274,17 +296,37 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       (action === 'os' && excess !== undefined && decodeDate(extra)))) return;
     const account = await requireAccount(user);
     if (!account) return;
+    if (action === 'legacy' && kind === 't' && !id) {
+      const candidates = (await repo.list(account, 'tasks')).filter(x => idPattern.test(x.id) && legacyHabit(x)).slice(0, 10);
+      if (!candidates.length) return list(user, account, 't');
+      const draftId = randomId();
+      await state.set(user, { action: 'legacy', id: draftId, ids: candidates.map(x => x.id) });
+      const locale = await language.get(user);
+      const text = translate(locale, 'Старые повторяющиеся записи') + '\n\n' + candidates.map(x => '• ' + clean(x.title)).join('\n');
+      return send(user, text, keyboard([button('Перенести в привычки', `legacyapply:t:${draftId}`, 'success', '✅')], [button('Отмена', 'list:t', undefined, '❌')]), true);
+    }
+    if (action === 'legacyapply' && kind === 't' && id) {
+      const draft = await state.get(user);
+      if (draft?.action !== 'legacy' || draft.id !== id) return list(user, account, 't');
+      for (const recordId of draft.ids) {
+        const item = await repo.read(account, 'tasks', recordId);
+        if (!item || !legacyHabit(item.record)) continue;
+        const changed = changeRecord('tasks', item.record, 'category', 'habit', now());
+        await repo.update(account, 'tasks', recordId, changed, item.version, 'category');
+      }
+      await state.delete(user);
+      return list(user, account, 't');
+    }
     if (action === 'capture' && id && kind !== 'h') {
       const draft = await state.get(user);
       if (draft?.action !== 'capture' || draft.id !== id) return send(user, 'Текст больше не ожидает сохранения.');
-      const paragraphs = kind === 't' ? draft.text.split(/\r?\n[ \t]*\r?\n+/).map(p => p.trim()).filter(Boolean) : [draft.text];
-      for (const [index, paragraph] of paragraphs.entries()) {
-        const recordId = `${id}-${index}`;
-        const title = paragraph.split(/\r?\n/, 1)[0].slice(0, 200).trim();
-        const record = createRecord(names[kind], recordId, title, now());
-        if (kind === 'n') record.body = paragraph;
-        else if (paragraph !== title) record.note = paragraph;
-        await repo.create(account, names[kind], recordId, record);
+      if (kind === 't') await createTasks(account, id, draft.text, true);
+      else {
+        const recordId = `${id}-0`;
+        const title = draft.text.split(/\r?\n/, 1)[0].slice(0, 200).trim();
+        const record = createRecord('notes', recordId, title, now());
+        record.body = draft.text;
+        await repo.create(account, 'notes', recordId, record);
       }
       await state.delete(user);
       return send(user, 'Добавлено.');
@@ -293,6 +335,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (action === 'add' && !id && kind !== 'h') { await state.set(user, { action, kind }); return send(user, 'Отправьте название. /cancel — отмена.', keyboard([button('Отмена', 'menu', undefined, '❌'), back(kind)])); }
     if (!id) return;
     if (action === 'open') { await state.delete(user); return show(user, account, kind, id, decodeDate(extra)); }
+    if (action === 'category' && ['t', 'h'].includes(kind)) { await state.delete(user); return mutate(user, account, kind, id, 'category', kind === 't' ? 'habit' : 'task'); }
     if (action === 'os' && excess !== undefined) {
       await state.delete(user);
       const status = Object.keys(statusCode).find(key => statusCode[key] === excess);
