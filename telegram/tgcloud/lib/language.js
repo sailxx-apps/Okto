@@ -1,4 +1,7 @@
 const english = new Map([
+  ["Надо выполнить","To do"], ["В процессе","In progress"], ["Отложено","Postponed"], ["Открытые","Open"],
+  ["Приоритет","Priority"], ["Без приоритета","No priority"], ["Низкий","Low"], ["Средний","Medium"], ["Высокий","High"],
+  ["Выберите приоритет","Choose priority"], ["Отправьте новый текст. /cancel — отмена.","Send the new text, or send /cancel."],
   ["Новая задача","New task"], ["Новая заметка","New note"],
   ["Все","All"], ["В работе","Open"], ["Готовые","Completed"], ["Всего","Total"],
   ["Здесь пока пусто.","Nothing here yet."], ["Заметка","Note"], ["Выполненная задача","Completed task"], ["Открыть запись","Open record"],

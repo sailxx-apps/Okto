@@ -36,6 +36,7 @@ export interface Task {
   reminder: number | null;
   deadlineAt?: number;
   done: boolean;
+  workflowStatus?: 'todo' | 'progress' | 'postponed';
   doneAt: number | null;
   doneDates: string[];
   skipDates: string[];
@@ -261,6 +262,7 @@ export function newTask(p: Partial<Task> | Record<string, unknown> = {}): Task {
     reminder: r.reminder === null || r.reminder === undefined ? null : int(r.reminder, 0, 10080, 0),
     ...(Number.isSafeInteger(r.deadlineAt) && r.deadlineAt > 0 && r.deadlineAt <= 8.64e15 ? { deadlineAt: r.deadlineAt } : {}),
     done: r.done === true,
+    ...(['todo', 'progress', 'postponed'].includes(r.workflowStatus) ? { workflowStatus: r.workflowStatus as Task['workflowStatus'] } : {}),
     doneAt: r.doneAt == null ? null : ts(r.doneAt, now),
     doneDates: keys(r.doneDates),
     skipDates: keys(r.skipDates),

@@ -12,23 +12,27 @@ function telegramApi(token) {
     });
     const data = await response.json();
     if (!data.ok) {
+      if (method === 'editMessageText' && data.error_code === 400 && /message is not modified/i.test(data.description ?? '')) return true;
       // The reply may contain user data or a URL that includes the bot token.
       throw new Error('telegram_' + data.error_code);
     }
     return data.result;
   }
+  async function sendOrEdit(method, params) {
+    try {
+      return await call(method, params);
+    } catch (error) {
+      const rows = params.reply_markup?.inline_keyboard;
+      if (error.message !== 'telegram_400' || !rows?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
+      return call(method, { ...params, reply_markup: {
+        inline_keyboard: rows.map(row => row.map(({ icon_custom_emoji_id, ...button }) => button)),
+      } });
+    }
+  }
   return {
-    async sendMessage(params) {
-      try {
-        return await call('sendMessage', params);
-      } catch (error) {
-        const rows = params.reply_markup?.inline_keyboard;
-        if (error.message !== 'telegram_400' || !rows?.some(row => row.some(b => b.icon_custom_emoji_id))) throw error;
-        return call('sendMessage', { ...params, reply_markup: {
-          inline_keyboard: rows.map(row => row.map(({ icon_custom_emoji_id, ...button }) => button)),
-        } });
-      }
-    },
+    sendMessage: params => sendOrEdit('sendMessage', params),
+    sendRichMessage: params => call('sendRichMessage', params),
+    editMessageText: params => sendOrEdit('editMessageText', params),
     answerCallbackQuery: params => call('answerCallbackQuery', params).catch(error => {
       if (error.message !== 'telegram_400') throw error;
     }),
