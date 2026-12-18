@@ -106,6 +106,14 @@ it('keeps linked accounts connected and captures paragraphs as tasks or a single
   expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toContain('link');
 });
 
+it('adds each paragraph as a task through the new-task prompt', async () => {
+  const t = setup();
+  await t.click(1, 'add:t');
+  await t.msg(1, 'First task\n\nSecond task\nDetails\n\nThird task');
+  expect([...t.docs.values()].map(d => d.record.title)).toEqual(['First task', 'Second task', 'Third task']);
+  expect(t.docs.get('user1/tasks/id1-1').record.note).toBe('Second task\nDetails');
+});
+
 it('separates habits from tasks and keeps workflow state and dated completion in the task document', async () => {
   const t = setup();
   await t.click(1, 'add:t'); await t.msg(1, 'Task');
@@ -129,4 +137,25 @@ it('separates habits from tasks and keeps workflow state and dated completion in
   expect(t.docs.get('user1/tasks/id1').record).toMatchObject({ workflowStatus: 'todo', done: true });
   await t.click(1, 'os:h:habit1:19700101:d');
   expect(t.docs.get('user1/tasks/habit1').record.doneDates).toEqual(['1970-01-01']);
+});
+
+it('moves only previously previewed legacy recurring entries into habits and colors status filters', async () => {
+  const t = setup();
+  await t.click(1, 'add:t'); await t.msg(1, 'Regular');
+  const template = t.docs.get('user1/tasks/id1').record;
+  await t.repo.create('user1', 'tasks', 'legacy1', { ...template, id: 'legacy1', title: 'Old routine', date: '2026-10-10', createdAt: Date.parse('2026-10-10T00:00:00Z'), repeat: { freq: 'day', interval: 1, until: null } });
+  await t.repo.create('user1', 'tasks', 'newrepeat', { ...template, id: 'newrepeat', title: 'Weekly report', date: '2026-12-10', createdAt: Date.parse('2026-12-10T00:00:00Z'), repeat: { freq: 'week', interval: 1, until: null } });
+  await t.click(1, 'list:t');
+  const buttons = t.messages.at(-1).reply_markup.inline_keyboard.flat();
+  expect(buttons.find((b: any) => b.callback_data === 'completed:t').style).toBe('success');
+  expect(buttons.find((b: any) => b.callback_data === 'progress:t').style).toBe('primary');
+  expect(buttons.find((b: any) => b.callback_data === 'postponed:t').style).toBe('danger');
+  await t.click(1, 'legacy:t');
+  expect(t.messages.at(-1).text).toContain('Old routine');
+  expect(t.messages.at(-1).text).not.toContain('Weekly report');
+  await t.click(1, 'legacyapply:t:id2');
+  expect(t.docs.get('user1/tasks/legacy1').record.kind).toBe('habit');
+  expect(t.docs.get('user1/tasks/newrepeat').record.kind).toBe('task');
+  await t.click(1, 'category:h:legacy1');
+  expect(t.docs.get('user1/tasks/legacy1').record.kind).toBe('task');
 });

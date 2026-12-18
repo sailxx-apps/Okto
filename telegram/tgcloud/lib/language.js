@@ -1,4 +1,6 @@
 const english = new Map([
+  ["Перенести старые привычки","Move old habits"], ["Старые повторяющиеся записи","Old recurring entries"],
+  ["Перенести в привычки","Move to habits"], ["В привычки","To habits"],
   ["Привычки","Habits"],
   ["Далее","Next"],
   ["Надо выполнить","To do"], ["В процессе","In progress"], ["Отложено","Postponed"], ["Открытые","Open"],
