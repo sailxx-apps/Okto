@@ -91,7 +91,7 @@ it('offers two languages on first start, saves the choice and localizes later ac
 it('keeps linked accounts connected and captures paragraphs as tasks or a single note', async () => {
   const t = setup();
   await t.msg(1, '/start');
-  expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual(['list:t', 'list:n']);
+  expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toEqual(['list:t', 'list:h', 'list:n', 'add:t', 'add:n', 'language']);
   await t.msg(1, 'First task\n\nSecond task\n\nThird task');
   expect(t.docs.size).toBe(0);
   await t.click(1, 'capture:t:id1');
@@ -104,4 +104,29 @@ it('keeps linked accounts connected and captures paragraphs as tasks or a single
   t.links.delete(1);
   await t.msg(1, '/start');
   expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data)).toContain('link');
+});
+
+it('separates habits from tasks and keeps workflow state and dated completion in the task document', async () => {
+  const t = setup();
+  await t.click(1, 'add:t'); await t.msg(1, 'Task');
+  const task = t.docs.get('user1/tasks/id1').record;
+  await t.repo.create('user1', 'tasks', 'habit1', {
+    ...task, id: 'habit1', title: 'Habit', kind: 'habit', date: '1970-01-01',
+    repeat: { freq: 'day', interval: 1, until: null },
+  });
+  const actions = () => t.messages.at(-1).reply_markup.inline_keyboard.flat().map((b: any) => b.callback_data);
+  await t.click(1, 'list:t');
+  expect(actions()).toContain('open:t:id1');
+  expect(actions()).not.toContain('open:t:habit1');
+  await t.click(1, 'list:h');
+  expect(actions().some((action: string) => action.startsWith('open:h:habit1'))).toBe(true);
+  expect(actions()).not.toContain('open:h:id1');
+  await t.click(1, 'status:t:id1:progress');
+  expect(t.docs.get('user1/tasks/id1').record).toMatchObject({ workflowStatus: 'progress', done: false });
+  await t.click(1, 'status:t:id1:postponed');
+  expect(t.docs.get('user1/tasks/id1').record).toMatchObject({ workflowStatus: 'postponed', done: false });
+  await t.click(1, 'status:t:id1:done');
+  expect(t.docs.get('user1/tasks/id1').record).toMatchObject({ workflowStatus: 'todo', done: true });
+  await t.click(1, 'os:h:habit1:19700101:d');
+  expect(t.docs.get('user1/tasks/habit1').record.doneDates).toEqual(['1970-01-01']);
 });
