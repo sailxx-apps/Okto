@@ -6,14 +6,14 @@ import { translate } from './language.js';
 // This module deliberately has no fallback to unauthenticated or local data.
 const names = { t: 'tasks', n: 'notes' };
 const label = { t: 'Задачи', n: 'Заметки' };
-const button = (text, callback_data, style, icon) => ({ text, callback_data, ...(style && { style }), ...(icon && { icon }) });
+const button = (text, callback_data, style, icon, raw = false) => ({ text, callback_data, ...(style && { style }), ...(icon && { icon }), raw });
 const keyboard = (...rows) => ({ inline_keyboard: rows });
 const menu = linked => keyboard(
   [button('Задачи', 'list:t'), button('Заметки', 'list:n')],
   ...(linked ? [[button('Новая задача', 'add:t', 'primary'), button('Новая заметка', 'add:n', 'primary')]] : [[button('Подключение', 'link', 'primary')]]),
   [button('Язык / Language', 'language')],
 );
-const back = kind => button('Назад', `list:${kind}`);
+const back = kind => button('Назад', `list:${kind}`, undefined, '⬅');
 const clean = value => String(value || '').replace(/[\r\n]+/g, ' ').slice(0, 60);
 const statuses = {
   todo: { label: 'Надо выполнить', icon: '⚪' },
@@ -33,8 +33,8 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const locale = await language.get(chat);
     reply_markup ??= menu(Boolean(await connected(chat)));
     if (!recordText) text = translate(locale, text);
-    reply_markup = keyboard(...reply_markup.inline_keyboard.map(row => row.map(b =>
-      b.callback_data.startsWith('open:') && b.icon ? b : { ...b, text: b.text.startsWith('✓ ') ? '✓ ' + translate(locale, b.text.slice(2)) : translate(locale, b.text) })));
+    reply_markup = keyboard(...reply_markup.inline_keyboard.map(row => row.map(({ raw, ...b }) =>
+      raw ? b : { ...b, text: translate(locale, b.text) })));
 
     if (Date.now() >= packExpires) { pack = undefined; packExpires = Date.now() + 300_000; }
     const icons = typeof api.getStickerSet === 'function'
@@ -47,7 +47,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       'list:t': '📋', 'list:n': '📝', add: '➕', rename: '✏', body: '✏',
       askdelete: '🗑', delete: '🗑', toggle: '✅', description: '✏', priority: '🚩',
       'capture:t': '📋', 'capture:n': '📝', active: '⚪', completed: '🟢',
-      menu: '🏠', language: '🌐', link: '🔗', linkcheck: '🔗',
+      menu: '🏠', language: '🌐', link: '🔗', linkcheck: '🔗', 'lang:ru': '🇷🇺', 'lang:en': '🇬🇧', open: '📋',
     };
     const richRows = [];
     reply_markup = keyboard(...reply_markup.inline_keyboard.map(row => {
@@ -66,7 +66,9 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (card && typeof api.sendRichMessage === 'function') {
       const rich_message = { blocks: [
         { type: 'heading', size: 2, text: card.title },
-        { type: 'paragraph', text: card.meta },
+        { type: 'paragraph', text: card.metaIcon && icons.get(card.metaIcon)
+          ? [{ type: 'custom_emoji', custom_emoji_id: icons.get(card.metaIcon), alternative_text: card.metaIcon }, card.meta.slice(card.metaIcon.length)]
+          : card.meta },
         ...(card.body ? [{ type: 'paragraph', text: card.body }] : []),
         { type: 'divider' },
         ...richRows,
@@ -79,7 +81,11 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       }
     }
     const params = { chat_id: chat, text, reply_markup };
-    if (card) params.entities = [{ type: 'bold', offset: 0, length: card.title.length }];
+    if (card) {
+      params.entities = [{ type: 'bold', offset: 0, length: card.title.length }];
+      const iconId = card.metaIcon && icons.get(card.metaIcon);
+      if (iconId) params.entities.push({ type: 'custom_emoji', offset: card.title.length + 2, length: card.metaIcon.length, custom_emoji_id: iconId });
+    }
     if (editTarget && api.editMessageText) {
       try { return await api.editMessageText({ ...params, message_id: editTarget }); }
       catch (error) { if (error?.message !== 'telegram_400') throw error; }
@@ -87,7 +93,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     return api.sendMessage(params);
   }
   const chooseLanguage = user => send(user, 'Выберите язык / Choose a language',
-    keyboard([button('🇷🇺 Русский', 'lang:ru'), button('🇬🇧 English', 'lang:en')]));
+    keyboard([button('Русский', 'lang:ru'), button('English', 'lang:en')]));
   const identity = message => message?.chat?.type === 'private' && Number.isSafeInteger(message.from?.id) && message.chat.id === message.from.id ? message.from.id : null;
   async function connected(user) {
     // Resolve every operation afresh, so disconnect immediately takes effect.
@@ -113,11 +119,11 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     ] : [];
     for (const x of visible.slice(page * size, (page + 1) * size)) {
       rows.push([button(clean(x.title) || translate(locale, 'Без названия'), `open:${kind}:${x.id}`,
-        kind === 't' && x.done ? 'success' : undefined, kind === 't' ? statuses[taskStatus(x)].icon : '📝')]);
+        kind === 't' && x.done ? 'success' : undefined, kind === 't' ? statuses[taskStatus(x)].icon : '📝', true)]);
     }
     const navigation = [];
-    if (page > 0) navigation.push(button('←', `${filter}:${kind}:${page - 1}`));
-    if ((page + 1) * size < visible.length) navigation.push(button('→', `${filter}:${kind}:${page + 1}`));
+    if (page > 0) navigation.push(button('Назад', `${filter}:${kind}:${page - 1}`, undefined, '⬅'));
+    if ((page + 1) * size < visible.length) navigation.push(button('Далее', `${filter}:${kind}:${page + 1}`, undefined, '➡'));
     if (navigation.length) rows.push(navigation);
     rows.push([button(kind === 't' ? 'Новая задача' : 'Новая заметка', `add:${kind}`, 'primary')]);
     rows.push([button(kind === 't' ? 'Заметки' : 'Задачи', kind === 't' ? 'list:n' : 'list:t'), button('Главное меню', 'menu')]);
@@ -134,7 +140,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const status = kind === 't' ? taskStatus(record) : null;
     const rows = [];
     if (kind === 't' && !record.repeat && record.kind === 'task') {
-      const select = key => button(key === status ? '✓ ' + statuses[key].label : statuses[key].label, `status:${kind}:${id}:${key}`,
+      const select = key => button(statuses[key].label, `status:${kind}:${id}:${key}`,
         key === status ? (key === 'done' ? 'success' : 'primary') : undefined, statuses[key].icon);
       rows.push([select('todo'), select('progress')], [select('done'), select('postponed')]);
     }
@@ -147,7 +153,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const title = record.title || translate(locale, 'Без названия');
     const body = String((kind === 'n' ? record.body : record.note) || '').slice(0, 3500);
     const text = `${title}\n\n${meta}${body ? '\n\n' + body : ''}`.slice(0, 3900);
-    await send(user, text, keyboard(...rows), true, { title, meta, body });
+    await send(user, text, keyboard(...rows), true, { title, meta, body, metaIcon: status ? statuses[status].icon : '📝' });
   }
   async function mutate(user, account, kind, id, action, value) {
     const item = await repo.read(account, names[kind], id);
@@ -175,7 +181,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       await state.set(user, { action: 'capture', id, text: input.trim() });
       return send(user, 'Куда сохранить текст?', keyboard(
         [button('В задачи', `capture:t:${id}`), button('В заметки', `capture:n:${id}`)],
-        [button('Отмена', 'menu')],
+        [button('Отмена', 'menu', undefined, '❌')],
       ));
     }
     const account = await requireAccount(user);
@@ -239,7 +245,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       return send(user, 'Добавлено.');
     }
     if ((action === 'list' || (kind === 't' && ['active', 'completed', 'todo', 'progress', 'postponed'].includes(action))) && (!id || /^\d{1,5}$/.test(id))) { await state.delete(user); return list(user, account, kind, action, Number(id || 0)); }
-    if (action === 'add' && !id) { await state.set(user, { action, kind }); return send(user, 'Отправьте название. /cancel — отмена.', keyboard([button('Отмена', 'menu'), back(kind)])); }
+    if (action === 'add' && !id) { await state.set(user, { action, kind }); return send(user, 'Отправьте название. /cancel — отмена.', keyboard([button('Отмена', 'menu', undefined, '❌'), back(kind)])); }
     if (!id) return;
     if (action === 'open') { await state.delete(user); return show(user, account, kind, id); }
     if (action === 'status' && extra !== undefined) { await state.delete(user); return mutate(user, account, kind, id, 'status', extra); }
@@ -249,13 +255,13 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       const item = await repo.read(account, 'tasks', id);
       if (!item || item.record.deleted) return send(user, 'Запись не найдена.');
       const choose = value => button(priorities[value], `priority:t:${id}:${value}`, value === item.record.priority ? 'primary' : undefined, value === item.record.priority ? '✅' : undefined);
-      return send(user, 'Выберите приоритет', keyboard([choose(0), choose(1)], [choose(2), choose(3)], [button('Отмена', `open:t:${id}`)]));
+      return send(user, 'Выберите приоритет', keyboard([choose(0), choose(1)], [choose(2), choose(3)], [button('Отмена', `open:t:${id}`, undefined, '❌')]));
     }
-    if (action === 'askdelete') return send(user, 'Удалить эту запись?', keyboard([button('Да, удалить', `delete:${kind}:${id}`, 'danger'), button('Отмена', `open:${kind}:${id}`)]));
+    if (action === 'askdelete') return send(user, 'Удалить эту запись?', keyboard([button('Да, удалить', `delete:${kind}:${id}`, 'danger'), button('Отмена', `open:${kind}:${id}`, undefined, '❌')]));
     if (action === 'rename' || (action === 'body' && kind === 'n') || (action === 'description' && kind === 't')) {
       const item = await repo.read(account, names[kind], id);
       if (!item || item.record.deleted) return send(user, 'Запись не найдена.');
-      await state.set(user, { action, kind, id }); return send(user, action === 'body' || action === 'description' ? 'Отправьте новый текст. /cancel — отмена.' : 'Отправьте новое название. /cancel — отмена.', keyboard([button('Отмена', `open:${kind}:${id}`)]));
+      await state.set(user, { action, kind, id }); return send(user, action === 'body' || action === 'description' ? 'Отправьте новый текст. /cancel — отмена.' : 'Отправьте новое название. /cancel — отмена.', keyboard([button('Отмена', `open:${kind}:${id}`, undefined, '❌')]));
     }
     if (action === 'delete' || (action === 'toggle' && kind === 't')) return mutate(user, account, kind, id, action, null);
   }
