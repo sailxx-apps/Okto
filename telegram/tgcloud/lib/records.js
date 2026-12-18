@@ -15,7 +15,7 @@ export function createRecord(collection, id, value, now = Date.now()) {
   const common = { id, title, createdAt: now, updatedAt: now, deleted: false };
   if (collection === 'notes') return { ...common, body: '', color: null, pinned: false, attachments: [] };
   return { ...common, note: '', listId: '', priority: 0, color: null, kind: 'task', link: '', date: null, start: null,
-    duration: 30, subtasks: [], attachments: [], repeat: null, reminder: null, done: false, doneAt: null,
+    duration: 30, subtasks: [], attachments: [], repeat: null, reminder: null, done: false, workflowStatus: 'todo', doneAt: null,
     doneDates: [], skipDates: [], focusMinutes: 0 };
 }
 
