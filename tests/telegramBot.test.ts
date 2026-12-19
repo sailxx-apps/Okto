@@ -146,6 +146,8 @@ it('moves only previously previewed legacy recurring entries into habits and col
   await t.repo.create('user1', 'tasks', 'legacy1', { ...template, id: 'legacy1', title: 'Old routine', date: '2026-10-10', createdAt: Date.parse('2026-10-10T00:00:00Z'), repeat: { freq: 'day', interval: 1, until: null } });
   await t.repo.create('user1', 'tasks', 'newrepeat', { ...template, id: 'newrepeat', title: 'Weekly report', date: '2026-12-10', createdAt: Date.parse('2026-12-10T00:00:00Z'), repeat: { freq: 'week', interval: 1, until: null } });
   await t.click(1, 'list:t');
+  expect(t.messages.at(-1).reply_markup.inline_keyboard.flat().some((b: any) => b.callback_data === 'filters:t:list')).toBe(true);
+  await t.click(1, 'filters:t:list');
   const buttons = t.messages.at(-1).reply_markup.inline_keyboard.flat();
   expect(buttons.find((b: any) => b.callback_data === 'completed:t').style).toBe('success');
   expect(buttons.find((b: any) => b.callback_data === 'progress:t').style).toBe('primary');

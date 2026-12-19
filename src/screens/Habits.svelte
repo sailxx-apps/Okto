@@ -105,7 +105,7 @@
   .seg button[aria-selected='true'] { color: var(--ink); font-weight: 600; }
 
   .list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
-  li { display: flex; align-items: center; gap: 6px 12px; padding: 8px 14px; border-radius: 22px; background: var(--glass-fill); box-shadow: var(--glass-edge); flex-wrap: wrap; }
+  li { display: flex; align-items: center; gap: 6px 12px; padding: 8px 14px; border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 22px; background: var(--glass-fill); box-shadow: var(--glass-edge); flex-wrap: wrap; }
   li.rest { opacity: .62; }
   .tick { display: grid; place-items: center; flex: 0 0 auto; width: 40px; height: 40px; border-radius: 50%; color: transparent; box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--c) 55%, var(--line)); transition: background 150ms ease, color 150ms ease, transform 120ms var(--ease); }
   .tick :global(svg) { stroke-width: 2.6; }

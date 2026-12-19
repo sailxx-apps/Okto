@@ -127,7 +127,7 @@
   .status-badge { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 2px 8px; margin-top: 5px; border-radius: 8px; background: color-mix(in srgb, var(--status-color) 13%, transparent); color: var(--ink); font-size: 12px; font-weight: 600; touch-action: manipulation; }
   .status-badge :global(svg) { color: var(--status-color); }
   /* Each task is a card with a colour bar: its own colour, or its list's. */
-  .row-wrap { position: relative; overflow: hidden; border-radius: 16px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
+  .row-wrap { position: relative; overflow: hidden; border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 16px; background: var(--glass-fill); box-shadow: var(--glass-edge); }
   .row-wrap::before { content: ''; position: absolute; z-index: 1; left: 0; top: 0; bottom: 0; width: 5px; background: var(--tc); pointer-events: none; }
   .row-wrap.tinted { background: color-mix(in srgb, var(--tc) 14%, var(--bg)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tc) 30%, transparent); }
   .compact::before { width: 3px; }
