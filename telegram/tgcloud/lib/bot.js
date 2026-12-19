@@ -150,15 +150,9 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const completed = all.filter(x => statusOf(x) === 'done').length;
     const visible = filter === 'active' ? all.filter(x => statusOf(x) !== 'done') : filter === 'completed' ? all.filter(x => statusOf(x) === 'done')
       : statuses[filter] ? all.filter(x => statusOf(x) === filter) : all;
-    const size = 8;
+    const size = 6;
     page = Math.max(0, Math.min(page, Math.ceil(visible.length / size) - 1));
-    const filterButton = (key, title, icon, style) => button(
-      translate(locale, title) + (filter === key ? ' ✓' : ''), `${key}:t`, style, icon, true);
-
-    const rows = kind === 't' ? [
-      [filterButton('list', 'Все', '📋', filter === 'list' ? 'primary' : undefined), filterButton('todo', 'Надо выполнить', '⚪')],
-      [filterButton('progress', 'В процессе', '🔵', 'primary'), filterButton('postponed', 'Отложено', '⏸', 'danger'), filterButton('completed', 'Готовые', '🟢', 'success')],
-    ] : [];
+    const rows = [];
     for (const x of visible.slice(page * size, (page + 1) * size)) {
       rows.push([button(clean(x.title) || translate(locale, 'Без названия'), `open:${kind}:${x.id}`,
         kind !== 'n' ? statuses[statusOf(x)].style : undefined, kind !== 'n' ? statuses[statusOf(x)].icon : '📝', true)]);
@@ -167,7 +161,10 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (page > 0) navigation.push(button('Назад', `${filter}:${kind}:${page - 1}`, undefined, '⬅'));
     if ((page + 1) * size < visible.length) navigation.push(button('Далее', `${filter}:${kind}:${page + 1}`, undefined, '➡'));
     if (navigation.length) rows.push(navigation);
-    if (kind !== 'h') rows.push([button(kind === 't' ? 'Новая задача' : 'Новая заметка', `add:${kind}`, 'primary')]);
+    if (kind === 't') {
+      const currentFilter = { list: 'Все', active: 'Открытые', todo: 'Надо выполнить', progress: 'В процессе', postponed: 'Отложено', completed: 'Готовые' }[filter] ?? 'Все';
+      rows.push([button('Новая задача', 'add:t', 'primary'), button(`${translate(locale, 'Фильтр')}: ${translate(locale, currentFilter)}`, `filters:t:${filter}`, undefined, '📋', true)]);
+    } else if (kind === 'n') rows.push([button('Новая заметка', 'add:n', 'primary')]);
     if (kind === 't' && all.some(legacyHabit)) rows.push([button('Перенести старые привычки', 'legacy:t', 'primary', '✅')]);
     rows.push([button(kind === 't' ? 'Привычки' : 'Задачи', kind === 't' ? 'list:h' : 'list:t'), button('Главное меню', 'menu')]);
     const heading = translate(locale, label[kind]);
@@ -296,6 +293,16 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       (action === 'os' && excess !== undefined && decodeDate(extra)))) return;
     const account = await requireAccount(user);
     if (!account) return;
+    if (action === 'filters' && kind === 't' && ['list', 'active', 'todo', 'progress', 'postponed', 'completed'].includes(id)) {
+      const locale = await language.get(user);
+      const choose = (key, title, icon, style) => button(translate(locale, title) + (id === key ? ' ✓' : ''), `${key}:t`, style, icon, true);
+      return send(user, 'Выберите фильтр', keyboard(
+        [choose('list', 'Все', '📋'), choose('todo', 'Надо выполнить', '⚪')],
+        [choose('progress', 'В процессе', '🔵', 'primary'), choose('postponed', 'Отложено', '⏸', 'danger')],
+        [choose('completed', 'Готовые', '🟢', 'success')],
+        [button('Назад', `${id}:t`, undefined, '⬅')],
+      ));
+    }
     if (action === 'legacy' && kind === 't' && !id) {
       const candidates = (await repo.list(account, 'tasks')).filter(x => idPattern.test(x.id) && legacyHabit(x)).slice(0, 10);
       if (!candidates.length) return list(user, account, 't');

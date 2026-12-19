@@ -1,4 +1,5 @@
 const english = new Map([
+  ["Фильтр","Filter"], ["Выберите фильтр","Choose a filter"],
   ["Перенести старые привычки","Move old habits"], ["Старые повторяющиеся записи","Old recurring entries"],
   ["Перенести в привычки","Move to habits"], ["В привычки","To habits"],
   ["Привычки","Habits"],
