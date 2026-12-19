@@ -114,6 +114,21 @@ it('adds each paragraph as a task through the new-task prompt', async () => {
   expect(t.docs.get('user1/tasks/id1-1').record.note).toBe('Second task\nDetails');
 });
 
+it('rejects oversized task paragraphs without creating partial records', async () => {
+  const t = setup();
+  await t.click(1, 'add:t');
+  await t.msg(1, `Small task\n\n${'x'.repeat(4001)}`);
+  expect(t.docs.size).toBe(0);
+  expect(t.messages.at(-1).text).toContain('слишком длинный');
+  await t.msg(1, 'Saved instead');
+  expect([...t.docs.values()][0].record.title).toBe('Saved instead');
+
+  await t.msg(1, 'x'.repeat(4001));
+  await t.click(1, 'capture:t:id3');
+  expect(t.docs.size).toBe(1);
+  expect(t.messages.at(-1).text).toContain('слишком длинный');
+});
+
 it('separates habits from tasks and keeps workflow state and dated completion in the task document', async () => {
   const t = setup();
   await t.click(1, 'add:t'); await t.msg(1, 'Task');

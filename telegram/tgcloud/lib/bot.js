@@ -35,9 +35,15 @@ const dayKey = date => new Date(date).toISOString().slice(0, 10);
 const occurrenceDate = (task, now) => {
   if (!task.repeat) return task.date ?? null;
   const today = dayKey(now);
-  return occurrences(task, today, addDays(today, 400))[0]
-    ?? occurrences(task, addDays(today, -400), today).at(-1)
-    ?? (task.date && occursOn(task, task.date) ? task.date : null);
+  for (let offset = 0; offset <= 400; offset++) {
+    const date = addDays(today, offset);
+    if (occursOn(task, date)) return date;
+  }
+  for (let offset = 1; offset <= 400; offset++) {
+    const date = addDays(today, -offset);
+    if (occursOn(task, date)) return date;
+  }
+  return task.date && occursOn(task, task.date) ? task.date : null;
 };
 const encodeDate = date => date.replaceAll('-', '');
 const decodeDate = value => {
@@ -132,7 +138,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
   }
   async function createTasks(account, id, input, indexed = false) {
     const paragraphs = input.split(/\r?\n[ \t]*\r?\n+/).map(part => part.trim()).filter(Boolean);
-    if (!paragraphs.length) throw new Error('invalid_text');
+    if (!paragraphs.length || paragraphs.some(part => part.length > 4000)) throw new Error('invalid_text');
     const records = paragraphs.map((paragraph, index) => {
       const recordId = paragraphs.length === 1 && !indexed ? id : `${id}-${index}`;
       const title = paragraph.split(/\r?\n/, 1)[0].slice(0, 200).trim();
@@ -327,13 +333,19 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     if (action === 'capture' && id && kind !== 'h') {
       const draft = await state.get(user);
       if (draft?.action !== 'capture' || draft.id !== id) return send(user, 'Текст больше не ожидает сохранения.');
-      if (kind === 't') await createTasks(account, id, draft.text, true);
-      else {
-        const recordId = `${id}-0`;
-        const title = draft.text.split(/\r?\n/, 1)[0].slice(0, 200).trim();
-        const record = createRecord('notes', recordId, title, now());
-        record.body = draft.text;
-        await repo.create(account, 'notes', recordId, record);
+      try {
+        if (kind === 't') await createTasks(account, id, draft.text, true);
+        else {
+          if (draft.text.length > 20000) throw new Error('invalid_text');
+          const recordId = `${id}-0`;
+          const title = draft.text.split(/\r?\n/, 1)[0].slice(0, 200).trim();
+          const record = createRecord('notes', recordId, title, now());
+          record.body = draft.text;
+          await repo.create(account, 'notes', recordId, record);
+        }
+      } catch (error) {
+        if (error?.message === 'invalid_text') return send(user, 'Текст слишком длинный или пустой. Попробуйте ещё раз; /cancel — отмена.');
+        throw error;
       }
       await state.delete(user);
       return send(user, 'Добавлено.');

@@ -108,7 +108,6 @@ export function firebaseRepository(env, storage) {
       const result = await request(auth, '/' + uidPath(uid) + ':runQuery', 'POST', { structuredQuery: {
         from: [{ collectionId: type }],
         where: { fieldFilter: { field: { fieldPath: 'deleted' }, op: 'EQUAL', value: { booleanValue: false } } },
-        limit: 100,
       } });
       return result.filter(entry => entry.document).map(entry => ({
         ...record(entry.document), id: entry.document.name.split('/').at(-1),
