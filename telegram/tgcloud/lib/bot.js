@@ -35,9 +35,15 @@ const dayKey = date => new Date(date).toISOString().slice(0, 10);
 const occurrenceDate = (task, now) => {
   if (!task.repeat) return task.date ?? null;
   const today = dayKey(now);
-  return occurrences(task, today, addDays(today, 400))[0]
-    ?? occurrences(task, addDays(today, -400), today).at(-1)
-    ?? (task.date && occursOn(task, task.date) ? task.date : null);
+  for (let offset = 0; offset <= 400; offset++) {
+    const date = addDays(today, offset);
+    if (occursOn(task, date)) return date;
+  }
+  for (let offset = 1; offset <= 400; offset++) {
+    const date = addDays(today, -offset);
+    if (occursOn(task, date)) return date;
+  }
+  return task.date && occursOn(task, task.date) ? task.date : null;
 };
 const encodeDate = date => date.replaceAll('-', '');
 const decodeDate = value => {
@@ -132,7 +138,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
   }
   async function createTasks(account, id, input, indexed = false) {
     const paragraphs = input.split(/\r?\n[ \t]*\r?\n+/).map(part => part.trim()).filter(Boolean);
-    if (!paragraphs.length) throw new Error('invalid_text');
+    if (!paragraphs.length || paragraphs.some(part => part.length > 4000)) throw new Error('invalid_text');
     const records = paragraphs.map((paragraph, index) => {
       const recordId = paragraphs.length === 1 && !indexed ? id : `${id}-${index}`;
       const title = paragraph.split(/\r?\n/, 1)[0].slice(0, 200).trim();
@@ -235,12 +241,13 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const draft = await state.get(user);
     if (!draft || draft.action === 'capture') {
       if (!input.trim() || input.startsWith('/')) return send(user, 'Выберите действие.');
-      if (!await requireAccount(user)) return;
+      const account = await requireAccount(user);
+      if (!account) return;
       const id = randomId();
-      await state.set(user, { action: 'capture', id, text: input.trim() });
+      await state.setCapture(user, { id, account, text: input.trim() });
       return send(user, 'Куда сохранить текст?', keyboard(
         [button('В задачи', `capture:t:${id}`), button('В заметки', `capture:n:${id}`)],
-        [button('Отмена', 'menu', undefined, '❌')],
+        [button('Отмена', `capturecancel:t:${id}`, undefined, '❌')],
       ));
     }
     const account = await requireAccount(user);
@@ -324,18 +331,30 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       await state.delete(user);
       return list(user, account, 't');
     }
-    if (action === 'capture' && id && kind !== 'h') {
-      const draft = await state.get(user);
-      if (draft?.action !== 'capture' || draft.id !== id) return send(user, 'Текст больше не ожидает сохранения.');
-      if (kind === 't') await createTasks(account, id, draft.text, true);
-      else {
-        const recordId = `${id}-0`;
-        const title = draft.text.split(/\r?\n/, 1)[0].slice(0, 200).trim();
-        const record = createRecord('notes', recordId, title, now());
-        record.body = draft.text;
-        await repo.create(account, 'notes', recordId, record);
+    if ((action === 'capture' || action === 'capturecancel') && id && kind !== 'h') {
+      const saved = await state.getCapture(user, id);
+      const legacy = !saved && await state.get(user);
+      const draft = saved || (legacy?.action === 'capture' && legacy.id === id ? legacy : null);
+      if (!draft || (draft.account && draft.account !== account)) return send(user, 'Текст больше не ожидает сохранения.');
+      if (action === 'capturecancel') {
+        if (saved) await state.deleteCapture(user, id); else await state.delete(user);
+        return send(user, 'Отменено.');
       }
-      await state.delete(user);
+      try {
+        if (kind === 't') await createTasks(account, id, draft.text, true);
+        else {
+          if (draft.text.length > 20000) throw new Error('invalid_text');
+          const recordId = `${id}-0`;
+          const title = draft.text.split(/\r?\n/, 1)[0].slice(0, 200).trim();
+          const record = createRecord('notes', recordId, title, now());
+          record.body = draft.text;
+          await repo.create(account, 'notes', recordId, record);
+        }
+      } catch (error) {
+        if (error?.message === 'invalid_text') return send(user, 'Текст слишком длинный или пустой. Попробуйте ещё раз; /cancel — отмена.');
+        throw error;
+      }
+      if (saved) await state.deleteCapture(user, id); else await state.delete(user);
       return send(user, 'Добавлено.');
     }
     if ((action === 'list' || (kind === 't' && ['active', 'completed', 'todo', 'progress', 'postponed'].includes(action))) && (!id || /^\d{1,5}$/.test(id))) { await state.delete(user); return list(user, account, kind, action, Number(id || 0)); }
