@@ -4,6 +4,7 @@ import { createBot } from '../telegram/tgcloud/lib/bot.js';
 function setup() {
   const messages: any[] = [], answers: any[] = [], drafts = new Map(), docs = new Map(), links = new Map([[1, 'user1'], [2, 'user2']]);
   const languages = new Map<number, string>([[1, 'ru'], [2, 'ru']]);
+  const captures = new Map<string, any>();
   let next = 0;
   const key = (account: string, collection: string, id: string) => `${account}/${collection}/${id}`;
   const repo = {
@@ -20,13 +21,30 @@ function setup() {
   const bot = createBot({
     api: { sendMessage: async (m: any) => messages.push(m), answerCallbackQuery: async (q: any) => answers.push(q) },
     language: { get: async (u: number) => languages.get(u), set: async (u: number, x: string) => languages.set(u, x) },
-    state: { get: async (u: number) => drafts.get(u), set: async (u: number, x: any) => drafts.set(u, x), delete: async (u: number) => drafts.delete(u) },
+    state: { get: async (u: number) => drafts.get(u), set: async (u: number, x: any) => drafts.set(u, x), delete: async (u: number) => drafts.delete(u),
+      getCapture: async (u: number, id: string) => captures.get(`${u}/${id}`),
+      setCapture: async (u: number, x: any) => captures.set(`${u}/${x.id}`, x),
+      deleteCapture: async (u: number, id: string) => captures.delete(`${u}/${id}`) },
     repo, randomId: () => `id${++next}`, now: () => 1000,
   });
   const msg = (user: number, text: string) => bot.message({ from: { id: user }, chat: { id: user, type: 'private' }, text });
   const click = (user: number, data: string) => bot.callback({ id: 'query', from: { id: user }, message: { from: { id: 999 }, chat: { id: user, type: 'private' } }, data });
   return { bot, messages, answers, docs, links, drafts, languages, repo, msg, click };
 }
+
+it('keeps multiple forwarded messages independent and bound to their account', async () => {
+  const t = setup();
+  await t.msg(1, 'First'); await t.msg(1, 'Second'); await t.msg(1, 'Third');
+  await t.click(1, 'capture:t:id1'); await t.click(1, 'capture:n:id2');
+  expect(t.docs.get('user1/tasks/id1-0').record.title).toBe('First');
+  expect(t.docs.get('user1/notes/id2-0').record.body).toBe('Second');
+  t.links.set(1, 'another-account');
+  await t.click(1, 'capture:t:id3');
+  expect(t.docs.has('another-account/tasks/id3-0')).toBe(false);
+  t.links.set(1, 'user1');
+  await t.click(1, 'capturecancel:t:id3'); await t.click(1, 'capture:t:id3');
+  expect(t.docs.has('user1/tasks/id3-0')).toBe(false);
+});
 
 it('creates, edits, completes and deletes tasks through the conversation', async () => {
   const t = setup();

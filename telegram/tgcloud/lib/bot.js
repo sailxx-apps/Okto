@@ -241,12 +241,13 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
     const draft = await state.get(user);
     if (!draft || draft.action === 'capture') {
       if (!input.trim() || input.startsWith('/')) return send(user, 'Выберите действие.');
-      if (!await requireAccount(user)) return;
+      const account = await requireAccount(user);
+      if (!account) return;
       const id = randomId();
-      await state.set(user, { action: 'capture', id, text: input.trim() });
+      await state.setCapture(user, { id, account, text: input.trim() });
       return send(user, 'Куда сохранить текст?', keyboard(
         [button('В задачи', `capture:t:${id}`), button('В заметки', `capture:n:${id}`)],
-        [button('Отмена', 'menu', undefined, '❌')],
+        [button('Отмена', `capturecancel:t:${id}`, undefined, '❌')],
       ));
     }
     const account = await requireAccount(user);
@@ -330,9 +331,15 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       await state.delete(user);
       return list(user, account, 't');
     }
-    if (action === 'capture' && id && kind !== 'h') {
-      const draft = await state.get(user);
-      if (draft?.action !== 'capture' || draft.id !== id) return send(user, 'Текст больше не ожидает сохранения.');
+    if ((action === 'capture' || action === 'capturecancel') && id && kind !== 'h') {
+      const saved = await state.getCapture(user, id);
+      const legacy = !saved && await state.get(user);
+      const draft = saved || (legacy?.action === 'capture' && legacy.id === id ? legacy : null);
+      if (!draft || (draft.account && draft.account !== account)) return send(user, 'Текст больше не ожидает сохранения.');
+      if (action === 'capturecancel') {
+        if (saved) await state.deleteCapture(user, id); else await state.delete(user);
+        return send(user, 'Отменено.');
+      }
       try {
         if (kind === 't') await createTasks(account, id, draft.text, true);
         else {
@@ -347,7 +354,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
         if (error?.message === 'invalid_text') return send(user, 'Текст слишком длинный или пустой. Попробуйте ещё раз; /cancel — отмена.');
         throw error;
       }
-      await state.delete(user);
+      if (saved) await state.deleteCapture(user, id); else await state.delete(user);
       return send(user, 'Добавлено.');
     }
     if ((action === 'list' || (kind === 't' && ['active', 'completed', 'todo', 'progress', 'postponed'].includes(action))) && (!id || /^\d{1,5}$/.test(id))) { await state.delete(user); return list(user, account, kind, action, Number(id || 0)); }
