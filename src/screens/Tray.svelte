@@ -152,6 +152,7 @@
       {#if taskFilter === 'all' && i === upcoming[0]}<h2 class="t-upcoming">{store.t('upcomingTasks')}</h2>{/if}
       <div class="t-row" class:done class:open>
         <button type="button" class="t-check" style:--p={done ? state.color : PRIORITY_COLORS[i.task.priority]} aria-pressed={done} aria-label={i.task.title} onclick={() => store.toggleDone(i.task, i.date)}>
+          <svg class="t-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.75" /></svg>
           {#if done}<Icon name="check" size={14} />{/if}
         </button>
         <button type="button" class="t-body" aria-expanded={open} onclick={() => { opened = open ? null : key; edit = null; }}>
@@ -198,6 +199,7 @@
         {@const done = isDoneOn(habit, store.today)}
         <div class="t-row" class:done>
           <button type="button" class="t-check" style:--p="#2fa769" aria-pressed={done} aria-label={habit.title} disabled={!due} onclick={() => store.toggleDone(habit, store.today)}>
+            <svg class="t-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.75" /></svg>
             {#if done}<Icon name="check" size={14} />{/if}
           </button>
           <div class="t-body">
@@ -278,8 +280,10 @@
   .t-row + .t-row::before { content: ''; position: absolute; top: 0; left: calc(var(--gutter) + 29px); right: var(--gutter); height: 1px; background: var(--line); }
   .t-row:hover { background: var(--well); }
 
-  .t-check { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--p, var(--muted)); color: var(--bg); transition: background-color 150ms ease; }
-  .done .t-check { background: var(--p, var(--muted)); }
+  .t-check { position: relative; width: 20px; height: 20px; display: grid; place-items: center; border: 0; background: transparent; color: var(--bg); }
+  .t-ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: transparent; stroke: var(--p, var(--muted)); stroke-width: 1.5; }
+  .done .t-ring { fill: var(--p, var(--muted)); }
+  .t-check :global(svg:not(.t-ring)) { position: relative; }
   .t-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; text-align: left; }
   .t-ttl { font-size: 14px; font-weight: 500; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .open .t-ttl { display: block; line-clamp: unset; }
