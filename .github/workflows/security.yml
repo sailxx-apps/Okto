@@ -31,6 +31,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y clamav
+          sudo systemctl stop clamav-freshclam.service
           sudo freshclam
       - name: Download release assets and verify GitHub SHA-256 digests
         env:
