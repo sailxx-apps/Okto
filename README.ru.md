@@ -47,6 +47,15 @@ Android-версия устанавливается из `Okto.apk` и откр�
 
 <br>
 
+## Проверки безопасности
+
+- **Проверка релизов на вредоносное ПО:** [Security checks](https://github.com/sailxx-apps/Okto/actions/workflows/security.yml) скачивает последний Android APK и установщик и архив Windows Tray 1.8.2, сверяет их SHA-256 с данными релизов GitHub и проверяет ClamAV. В журнале запуска можно увидеть результат, проверенную версию и дату сигнатур. Проверка запускается при изменениях в `main`, для pull request, еженедельно и вручную.
+- **Проверка уязвимостей:** тот же workflow выполняет `npm audit --omit=dev` для рабочих npm-зависимостей. [Code checks](https://github.com/sailxx-apps/Okto/actions/workflows/checks.yml) выполняет проверки и тесты проекта. Эти проверки не охватывают все компоненты и уязвимости.
+- **Как проверить загрузку самостоятельно:** сравните SHA-256 файла с контрольной суммой файла в [GitHub Releases](https://github.com/sailxx-apps/Okto/releases). В Windows выполните в PowerShell `Get-FileHash .\OktoTraySetup.exe -Algorithm SHA256`. Совпадение подтверждает целостность файла, но не его безопасность.
+- **Сообщить об уязвимости:** используйте закрытый канал из [SECURITY.md](SECURITY.md). Информация о данных и разрешениях — в [PRIVACY.md](PRIVACY.md).
+
+Чистый результат действует на момент проверки и не доказывает полного отсутствия вредоносного кода или уязвимостей. Для дополнительной независимой проверки можно поискать хеш на VirusTotal: если результаты доступны, файл загружать не потребуется.
+
 ## О проекте
 
 <picture><source srcset="assets/readme/about-ru.svg"><img src="assets/readme/png/about-ru.png" width="100%" alt="О проекте"></picture>
