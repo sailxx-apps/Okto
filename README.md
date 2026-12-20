@@ -50,6 +50,15 @@ These keys are not secret — access is protected by Firestore rules, so everyon
 
 <br>
 
+## Security checks
+
+- **Release malware scan:** the [Security checks workflow](https://github.com/sailxx-apps/Okto/actions/workflows/security.yml) downloads the latest Android APK and the Windows Tray 1.8.2 installer and archive, verifies their SHA-256 digests against GitHub release metadata, and scans them with ClamAV. Open a run and its logs for the result, scanned release and signature date. It runs on changes to `main`, pull requests, weekly and on demand.
+- **Vulnerabilities:** the same workflow runs `npm audit --omit=dev` against production npm dependencies. [Code checks](https://github.com/sailxx-apps/Okto/actions/workflows/checks.yml) run the project's checks and tests. These checks do not cover every component or vulnerability.
+- **Verify a download yourself:** compare its SHA-256 hash with the digest shown for the asset in [GitHub Releases](https://github.com/sailxx-apps/Okto/releases). On Windows, use `Get-FileHash .\OktoTraySetup.exe -Algorithm SHA256` in PowerShell. A matching hash checks file integrity, not whether the file is safe.
+- **Report a security issue:** use the private reporting instructions in [SECURITY.md](SECURITY.md). See [PRIVACY.md](PRIVACY.md) for data and permissions.
+
+A clean scan is a point-in-time result, not proof that software is free of malware or vulnerabilities. A VirusTotal hash lookup can provide additional independent scan results when available; hashes can be searched without uploading your file.
+
 ## About Okto
 
 <picture><source srcset="assets/readme/about-en.svg"><img src="assets/readme/png/about-en.png" width="100%" alt="About Okto"></picture>

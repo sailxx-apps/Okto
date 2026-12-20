@@ -1,0 +1,57 @@
+name: Security checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 4 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  dependencies:
+    name: Production dependency audit
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm audit --omit=dev
+
+  release-malware-scan:
+    name: Scan published Android and Windows downloads
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install ClamAV and update signatures
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clamav
+          sudo freshclam
+      - name: Download release assets and verify GitHub SHA-256 digests
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir release-assets
+          for release in latest tags/tray-v1.8.2; do
+            metadata=$(gh api "repos/sailxx-apps/Okto/releases/$release")
+            tag=$(jq -r '.tag_name' <<< "$metadata")
+            if [ "$release" = latest ]; then
+              names=(Okto.apk)
+            else
+              names=(OktoTraySetup.exe OktoTray.zip)
+            fi
+            for name in "${names[@]}"; do
+              digest=$(jq -r --arg name "$name" '.assets[] | select(.name == $name) | .digest' <<< "$metadata")
+              [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+              gh release download "$tag" --repo sailxx-apps/Okto --pattern "$name" --dir release-assets
+              echo "${digest#sha256:}  release-assets/$name" | sha256sum --check
+            done
+          done
+      - name: Scan the downloaded files
+        run: clamscan --recursive --infected --alert-exceeds-max release-assets
