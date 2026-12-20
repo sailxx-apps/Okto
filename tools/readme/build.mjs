@@ -347,6 +347,8 @@ ${sw}
 <picture><source srcset="assets/readme/hero-${lang}.svg"><img src="assets/readme/png/hero-${lang}.png" width="100%" alt="${m.alt[0]}"></picture>
 
 <a href="https://sailxx-apps.github.io/Okto/"><img src="assets/readme/btn-web-${lang}.svg" height="52" alt="${m.btnWeb}"></a>&nbsp;&nbsp;<a href="https://github.com/sailxx/Okto/releases/latest/download/Okto.apk"><img src="assets/readme/btn-android-${lang}.svg" height="52" alt="${m.btnApk}"></a>&nbsp;&nbsp;<a href="https://github.com/sailxx-apps/Okto/releases/download/tray-v1.8.2/OktoTraySetup.exe"><img src="assets/readme/btn-windows-${lang}.svg" height="52" alt="${m.btnWin}"></a>
+<br><br>
+<a href="https://t.me/okto_planner_bot"><img src="assets/readme/btn-telegram-${lang === "ru" ? "ru" : "en"}.svg" height="52" alt="${lang === "ru" ? "Открыть Telegram-бота" : "Open Telegram bot"}"></a>
 
 ${m.anywhere}
 
