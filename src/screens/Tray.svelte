@@ -197,7 +197,7 @@
       {#each store.habits as habit (habit.id)}
         {@const due = occursOn(habit, store.today)}
         {@const done = isDoneOn(habit, store.today)}
-        <div class="t-row" class:done>
+        <div class="t-row t-habit-row" class:done>
           <button type="button" class="t-check" style:--p="#2fa769" aria-pressed={done} aria-label={habit.title} disabled={!due} onclick={() => store.toggleDone(habit, store.today)}>
             <svg class="t-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.75" /></svg>
             {#if done}<Icon name="check" size={14} />{/if}
@@ -287,7 +287,7 @@
   .t-check :global(svg:not(.t-ring)) { position: relative; }
   .t-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; text-align: left; }
   .t-ttl { font-size: 14px; font-weight: 500; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-  .t-task-row .t-ttl { font-size: 15px; line-height: 20px; }
+  .t-task-row .t-ttl, .t-habit-row .t-ttl { font-size: 15px; line-height: 20px; }
   .open .t-ttl { display: block; line-clamp: unset; }
   .done .t-ttl { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
   .t-note, .t-sub { color: var(--muted); font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
