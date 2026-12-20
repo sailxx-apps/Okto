@@ -51,7 +51,6 @@
   const visible = $derived(taskFilter === 'done' ? completed : taskFilter === 'postponed' ? postponed
     : [...items, ...upcoming, ...undated].filter(i => taskFilter === 'all' || taskStatus(i.task, i.date || null) === taskFilter));
   const dayLabel = $derived(new Date(`${store.today}T12:00`).toLocaleDateString(store.lang, { weekday: 'short', day: 'numeric', month: 'short' }));
-  const doneCount = $derived(allToday.filter(i => isDoneOn(i.task, i.date)).length);
 
   $effect(() => {
     const bridge = trayReminderBridge();
@@ -113,7 +112,6 @@
 <div class="tray">
   <header>
     <span class="t-day">{dayLabel}</span>
-    <span class="t-count">{doneCount}<i>/</i>{allToday.length}</span>
   </header>
 
   <div class="t-tabs" role="group" aria-label="Okto">
@@ -135,7 +133,7 @@
       {#if addingDetails}{@render fields(next)}{/if}
     </form>
 
-    {#if sync.authReady && sync.state !== 'off'}
+    {#if sync.authReady && !sync.user && sync.state !== 'off'}
       <button type="button" class="t-account" onclick={() => (accountOpen = true)}>{store.t('account')}</button>
     {/if}
 
@@ -238,10 +236,8 @@
     .tray { --ink: #1a1a1a; --muted: rgb(0 0 0 / 56%); --line: rgb(0 0 0 / 9%); --well: rgb(0 0 0 / 5%); --well-edge: rgb(0 0 0 / 9%); --bg: #f3f3f3; --on-key: #fff; background: rgb(243 243 243 / 92%); }
   }
 
-  header { display: flex; align-items: baseline; justify-content: space-between; padding: 18px var(--gutter) 10px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  header { display: flex; align-items: baseline; padding: 12px var(--gutter) 6px; font-family: var(--mono); font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
   .t-day { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .t-count { color: var(--ink); font-weight: 600; }
-  .t-count i { font-style: normal; color: var(--muted); margin: 0 1px; }
 
   .t-add { margin: 0 var(--gutter) 6px; }
   .t-compose { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 6px 0 14px; border-radius: 12px; background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }
@@ -266,8 +262,8 @@
   .t-workflow { margin-top: 9px; }
   .t-check:disabled { opacity: .35; cursor: default; }
   .t-upcoming { margin: 12px var(--gutter) 0; color: var(--muted); font-size: 13px; font-weight: 600; }
-  .t-tabs { display: flex; gap: 4px; margin: 0 var(--gutter) 10px; padding: 3px; border-radius: 10px; background: var(--well); }
-  .t-tabs button { flex: 1; padding: 7px; border-radius: 7px; color: var(--muted); }
+  .t-tabs { display: flex; gap: 3px; margin: 0 var(--gutter) 6px; padding: 3px; border-radius: 9px; background: var(--well); }
+  .t-tabs button { flex: 1; min-width: 0; min-height: 32px; padding: 4px; border-radius: 7px; color: var(--muted); font-size: 14px; }
   .t-tabs button[aria-pressed='true'] { background: var(--bg); color: var(--ink); font-weight: 600; }
   .t-note-row { display: grid; gap: 4px; width: 100%; padding: 11px var(--gutter); text-align: left; border-bottom: 1px solid var(--line); }
   .t-note-row:hover { background: var(--well); }
