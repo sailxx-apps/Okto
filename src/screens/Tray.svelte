@@ -140,7 +140,7 @@
     <div class="t-filters" role="group" aria-label={store.t('taskStatus')}>
       <button type="button" aria-pressed={taskFilter === 'all'} onclick={() => (taskFilter = 'all')}>{store.t('fAll')}</button>
       {#each TASK_STATUSES as option (option.id)}
-        <button type="button" aria-pressed={taskFilter === option.id} onclick={() => (taskFilter = option.id)}><Icon name={option.icon} size={12} />{store.t(option.label)}</button>
+        <button type="button" aria-pressed={taskFilter === option.id} onclick={() => (taskFilter = option.id)}>{store.t(option.label)}</button>
       {/each}
     </div>
     {#if !visible.length}<p class="t-empty">{store.t('emptyList')}</p>{/if}
@@ -150,9 +150,9 @@
       {@const key = i.task.id + i.date}
       {@const open = opened === key}
       {#if taskFilter === 'all' && i === upcoming[0]}<h2 class="t-upcoming">{store.t('upcomingTasks')}</h2>{/if}
-      {#if taskFilter === 'all' && i === undated[0]}<h2 class="t-upcoming">{store.t('noDate')}</h2>{/if}
       <div class="t-row" class:done class:open>
         <button type="button" class="t-check" style:--p={done ? state.color : PRIORITY_COLORS[i.task.priority]} aria-pressed={done} aria-label={i.task.title} onclick={() => store.toggleDone(i.task, i.date)}>
+          <svg class="t-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.75" /></svg>
           {#if done}<Icon name="check" size={14} />{/if}
         </button>
         <button type="button" class="t-body" aria-expanded={open} onclick={() => { opened = open ? null : key; edit = null; }}>
@@ -171,6 +171,8 @@
           <span class="t-tag late">{store.t('overdue')}</span>
         {:else if i.date > store.today}
           <span class="t-tag">{new Date(`${i.date}T12:00`).toLocaleDateString(store.lang, { month: 'short', day: 'numeric' })}{i.task.start ? ` · ${i.task.start}` : ''}</span>
+        {:else if !i.date}
+          <span class="t-tag">{store.t('noDate')}</span>
         {:else if i.task.start}
           <span class="t-tag">{i.task.start}</span>
         {/if}
@@ -197,6 +199,7 @@
         {@const done = isDoneOn(habit, store.today)}
         <div class="t-row" class:done>
           <button type="button" class="t-check" style:--p="#2fa769" aria-pressed={done} aria-label={habit.title} disabled={!due} onclick={() => store.toggleDone(habit, store.today)}>
+            <svg class="t-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.75" /></svg>
             {#if done}<Icon name="check" size={14} />{/if}
           </button>
           <div class="t-body">
@@ -254,8 +257,8 @@
   .t-fields input, .t-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 7px; border: 1px solid var(--well-edge); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; color-scheme: light dark; }
   .t-edit { grid-column: 2 / -1; justify-self: stretch; }
   .t-action { justify-self: start; min-height: 28px; padding: 0 8px; margin-top: 4px; border-radius: 7px; background: var(--well); font-size: 13px; }
-  .t-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px var(--gutter) 8px; }
-  .t-filters button { display: flex; flex: 0 1 auto; align-items: center; justify-content: center; gap: 3px; min-height: 28px; padding: 4px 6px; border-radius: 7px; color: var(--muted); border: 1px solid var(--line); font-size: 11px; line-height: 1.2; }
+  .t-filters { display: flex; gap: 3px; margin: 6px var(--gutter) 8px; }
+  .t-filters button { display: flex; flex: 1 1 auto; min-width: 0; align-items: center; justify-content: center; min-height: 28px; padding: 4px; border-radius: 7px; color: var(--muted); border: 1px solid var(--line); font-size: 10px; line-height: 1.2; text-align: center; }
   .t-filters button[aria-pressed='true'] { background: var(--well); color: var(--ink); border-color: var(--muted); font-weight: 600; }
   .t-status { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
   .t-status :global(svg) { color: var(--status-color); }
@@ -277,8 +280,10 @@
   .t-row + .t-row::before { content: ''; position: absolute; top: 0; left: calc(var(--gutter) + 29px); right: var(--gutter); height: 1px; background: var(--line); }
   .t-row:hover { background: var(--well); }
 
-  .t-check { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--p, var(--muted)); color: var(--bg); transition: background-color 150ms ease; }
-  .done .t-check { background: var(--p, var(--muted)); }
+  .t-check { position: relative; width: 20px; height: 20px; display: grid; place-items: center; border: 0; background: transparent; color: var(--bg); }
+  .t-ring { position: absolute; inset: 0; width: 100%; height: 100%; fill: transparent; stroke: var(--p, var(--muted)); stroke-width: 1.5; }
+  .done .t-ring { fill: var(--p, var(--muted)); }
+  .t-check :global(svg:not(.t-ring)) { position: relative; }
   .t-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; text-align: left; }
   .t-ttl { font-size: 14px; font-weight: 500; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .open .t-ttl { display: block; line-clamp: unset; }
