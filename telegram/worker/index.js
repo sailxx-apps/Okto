@@ -62,9 +62,17 @@ export class TelegramChat extends DurableObject {
         },
         set: (_, draft) => storage.put('draft', { draft, until: Date.now() + 10 * 60_000 }),
         delete: () => storage.delete('draft'),
-        getCapture: async (_, id) => (await storage.get('captures') ?? []).find(c => c.id === id && c.until > Date.now()),
+        getCapture: async (_, id) => {
+          const all = await storage.get('captures') ?? [];
+          const pending = all.filter(c => typeof c.owner === 'string' && c.until > Date.now());
+          if (pending.length !== all.length) {
+            if (pending.length) await storage.put('captures', pending);
+            else await storage.delete('captures');
+          }
+          return pending.find(c => c.id === id);
+        },
         setCapture: async (_, capture) => {
-          const pending = (await storage.get('captures') ?? []).filter(c => c.until > Date.now() && c.id !== capture.id);
+          const pending = (await storage.get('captures') ?? []).filter(c => typeof c.owner === 'string' && c.until > Date.now() && c.id !== capture.id);
           await storage.put('captures', [...pending.slice(-49), { ...capture, until: Date.now() + 10 * 60_000 }]);
         },
         deleteCapture: async (_, id) => {
