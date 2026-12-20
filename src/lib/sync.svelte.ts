@@ -29,6 +29,7 @@ class Sync {
   private stops: (() => void)[] = [];
   private pending = 0;
   private starting: Promise<void> | null = null;
+  private generation = 0;
   private restoreReady = false;
 
   async start() {
@@ -191,7 +192,7 @@ class Sync {
     }
   }
 
-  private disconnect() { this.restoreReady = false; this.stops.forEach((s) => s()); this.stops = []; }
+  private disconnect() { this.generation++; this.restoreReady = false; this.stops.forEach((s) => s()); this.stops = []; }
 
   /** Create missing date records atomically. Never overwrite an existing cloud or local day. */
   async restoreHealth(records: HealthDay[]): Promise<{ restored: number; conflicts: number }> {
@@ -251,24 +252,27 @@ class Sync {
 
   private async connect(uid: string) {
     this.disconnect();
+    const generation = this.generation;
+    const active = () => generation === this.generation && (!this.fb.auth || this.fb.auth.currentUser?.uid === uid);
     this.state = navigator.onLine ? 'syncing' : 'offline';
     const { db, fs } = this.fb;
     const col = (c: Collection) => fs.collection(db, 'users', uid, c);
     let initializing = true;
     const queued = new Map<string, { c: Collection; rec: any }>();
     this.stops.push(store.onChange((c, rec) => {
+      if (!active()) return;
       if (c === 'settings' && isBundledAndroid && store.device.androidSettingsOwner !== uid) return;
       if (initializing) { queued.set(`${c}/${rec.id}`, { c, rec }); return; }
       this.pending += 1;
       fs.setDoc(fs.doc(col(c), rec.id), clean(rec))
-        .catch((e: unknown) => { console.error(e); this.state = 'error'; })
+        .catch((e: unknown) => { if (active()) { console.error(e); this.state = 'error'; } })
         .finally(() => { this.pending -= 1; });
     }));
     try {
       // 1. Initial merge: newer record wins, local-only and newer local records are uploaded.
       for (const c of COLLECTIONS) {
         const snap = await fs.getDocs(col(c));
-        if (this.fb.auth && this.fb.auth.currentUser?.uid !== uid) return;
+        if (!active()) return;
         const remote: Record<string, any> = {};
         snap.forEach((d: any) => { remote[d.id] = { ...d.data(), id: d.id }; });
         // First Android sign-in restores the account's settings before the fresh install can upload its defaults.
@@ -286,11 +290,13 @@ class Sync {
           const batch = fs.writeBatch(db);
           upload.slice(i, i + 400).forEach((r: any) => batch.set(fs.doc(col(c), r.id), clean(r)));
           await batch.commit();
+          if (!active()) return;
         }
       }
       // 2. Live updates from other devices.
       for (const c of COLLECTIONS) {
         this.stops.push(fs.onSnapshot(col(c), { includeMetadataChanges: true }, (snap: any) => {
+          if (!active()) return;
           const changed = snap.docChanges().filter((ch: any) => ch.type !== 'removed' && !ch.doc.metadata.hasPendingWrites)
             .map((ch: any) => ({ ...ch.doc.data(), id: ch.doc.id }));
           if (c === 'settings' && isBundledAndroid && store.device.androidSettingsOwner !== uid) {
@@ -298,7 +304,7 @@ class Sync {
             if (settings || !snap.metadata.fromCache) store.restoreAccountSettings(settings, uid);
           } else if (changed.length) store.applyRemote(c, changed);
           if (this.pending === 0) this.state = snap.metadata.fromCache && !navigator.onLine ? 'offline' : 'synced';
-        }, (e: unknown) => { console.error(e); this.state = 'error'; }));
+        }, (e: unknown) => { if (active()) { console.error(e); this.state = 'error'; } }));
       }
       // Replay edits made during reads and initial uploads, after the older batches.
       while (queued.size) {
@@ -313,6 +319,7 @@ class Sync {
           const batch = fs.writeBatch(db);
           replay.slice(i, i + 400).forEach(({ c, rec }) => batch.set(fs.doc(col(c), rec.id), clean(rec)));
           await batch.commit();
+          if (!active()) return;
         }
       }
       initializing = false;
@@ -320,21 +327,26 @@ class Sync {
       const liveRef = fs.doc(db, 'users', uid, 'live', 'focus');
       let liveTimer: ReturnType<typeof setTimeout> | undefined;
       const pushLive = () => {
+        if (!active()) return;
         clearTimeout(liveTimer);
         liveTimer = setTimeout(() => {
+          if (!active()) return;
           fs.setDoc(liveRef, clean(store.liveDoc())).catch((e: unknown) => console.error(e));
         }, 250);
       };
       const first = await fs.getDoc(liveRef).catch(() => null);
+      if (!active()) return;
       if (!(first?.exists() && store.applyLive(first.data())) && store.device.liveAt > (first?.data()?.updatedAt ?? 0)) pushLive();
       this.stops.push(fs.onSnapshot(liveRef, (snap: any) => {
+        if (!active()) return;
         if (snap.exists() && !snap.metadata.hasPendingWrites) store.applyLive(snap.data());
-      }, (e: unknown) => console.error(e)));
+      }, (e: unknown) => { if (active()) console.error(e); }));
       this.stops.push(store.onLive(pushLive));
       this.stops.push(() => clearTimeout(liveTimer));
       this.state = navigator.onLine ? 'synced' : 'offline';
       this.restoreReady = true;
     } catch (e) {
+      if (!active()) return;
       this.disconnect();
       console.error(e);
       this.state = navigator.onLine ? 'error' : 'offline';

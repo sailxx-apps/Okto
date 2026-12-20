@@ -164,3 +164,28 @@ it.skipIf(!process.env.OKTO_RESTORE_EMULATOR)('restores with real Firestore tran
     expect(history.docs[0].data().settings.theme).toBe('dark');
   } finally { await fs.terminate(db); await deleteApp(app); }
 }, 30000);
+
+it('does not attach old listeners after a connection is replaced', async () => {
+  let releaseFirst!: (value: any) => void;
+  let reads = 0;
+  const snap = { forEach: () => {} };
+  const getDocs = vi.fn(() => ++reads === 1 ? new Promise(resolve => { releaseFirst = resolve; }) : Promise.resolve(snap));
+  const onSnapshot = vi.fn(() => () => {});
+  const store = {
+    snapshot: () => ({ settings: { id: 'main', updatedAt: 0 }, tasks: {}, lists: {}, sessions: {}, counters: {}, notes: {}, habits: {}, health: {}, money: {} }),
+    onChange: () => () => {}, applyRemote: vi.fn(), dropLocal: vi.fn(), device: { liveAt: 0 }, onLive: () => () => {},
+  };
+  const sync = await createSync(store);
+  sync.fb = { db: {}, fs: {
+    collection: (_db: unknown, _users: string, _uid: string, collection: string) => collection,
+    doc: () => '', getDocs, onSnapshot, getDoc: async () => ({ exists: () => false, data: () => undefined }),
+    writeBatch: () => ({ set: () => {}, commit: async () => {} }),
+  } };
+  const old = sync.connect('u');
+  await sync.connect('u');
+  const listeners = onSnapshot.mock.calls.length;
+  releaseFirst(snap);
+  await old;
+  expect(onSnapshot).toHaveBeenCalledTimes(listeners);
+  expect(sync.state).toBe('synced');
+});

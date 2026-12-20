@@ -23,6 +23,7 @@ export function initialMerge<T extends { id: string; updatedAt: number }>(
 ): { merged: Record<string, T>; upload: T[]; drop: string[] } {
   const cloudHasData = Object.keys(remote).length > 0;
   const drop = cloudHasData ? Object.values(local).filter((l) => l.updatedAt === 0 && !remote[l.id]).map((l) => l.id) : [];
-  const kept = Object.fromEntries(Object.entries(local).filter(([id]) => !drop.includes(id)));
+  const droppedIds = new Set(drop);
+  const kept = Object.fromEntries(Object.entries(local).filter(([id]) => !droppedIds.has(id)));
   return { ...mergeRecords(kept, remote), drop };
 }
