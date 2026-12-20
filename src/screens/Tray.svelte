@@ -140,7 +140,7 @@
     <div class="t-filters" role="group" aria-label={store.t('taskStatus')}>
       <button type="button" aria-pressed={taskFilter === 'all'} onclick={() => (taskFilter = 'all')}>{store.t('fAll')}</button>
       {#each TASK_STATUSES as option (option.id)}
-        <button type="button" aria-pressed={taskFilter === option.id} onclick={() => (taskFilter = option.id)}><Icon name={option.icon} size={14} />{store.t(option.label)}</button>
+        <button type="button" aria-pressed={taskFilter === option.id} onclick={() => (taskFilter = option.id)}><Icon name={option.icon} size={12} />{store.t(option.label)}</button>
       {/each}
     </div>
     {#if !visible.length}<p class="t-empty">{store.t('emptyList')}</p>{/if}
@@ -207,7 +207,7 @@
         </div>
       {/each}
     {:else}
-      <button class="t-account" type="button" onclick={() => store.openNewNote()}><Icon name="plus" size={16} /> {store.t('newNote')}</button>
+      <button class="t-account" type="button" onclick={() => store.openNewNote()}>{store.t('newNote')}</button>
       {#if !store.notes.length}<p class="t-empty">{store.t('notesEmpty')}</p>{/if}
       {#each store.notes as note (note.id)}
         <button class="t-note-row" type="button" onclick={() => store.openNote(note)}>
@@ -254,8 +254,8 @@
   .t-fields input, .t-fields select { box-sizing: border-box; width: 100%; min-width: 0; height: 34px; padding: 0 7px; border: 1px solid var(--well-edge); border-radius: 8px; background: var(--bg); color: var(--ink); font: inherit; font-size: 13px; color-scheme: light dark; }
   .t-edit { grid-column: 2 / -1; justify-self: stretch; }
   .t-action { justify-self: start; min-height: 28px; padding: 0 8px; margin-top: 4px; border-radius: 7px; background: var(--well); font-size: 13px; }
-  .t-filters { display: flex; gap: 5px; margin: 6px var(--gutter) 8px; overflow-x: auto; scrollbar-width: none; }
-  .t-filters button { display: flex; flex: 0 0 auto; align-items: center; gap: 4px; min-height: 32px; padding: 5px 9px; border-radius: 8px; color: var(--muted); border: 1px solid var(--line); font-size: 12px; }
+  .t-filters { display: flex; flex-wrap: wrap; gap: 4px; margin: 6px var(--gutter) 8px; }
+  .t-filters button { display: flex; flex: 0 1 auto; align-items: center; justify-content: center; gap: 3px; min-height: 28px; padding: 4px 6px; border-radius: 7px; color: var(--muted); border: 1px solid var(--line); font-size: 11px; line-height: 1.2; }
   .t-filters button[aria-pressed='true'] { background: var(--well); color: var(--ink); border-color: var(--muted); font-weight: 600; }
   .t-status { display: inline-flex; gap: 4px; align-items: center; font-size: 12px; color: var(--muted); }
   .t-status :global(svg) { color: var(--status-color); }
@@ -273,14 +273,14 @@
   .t-account { display: grid; place-items: center; width: calc(100% - 2 * var(--gutter)); margin: 4px var(--gutter) 0; height: 36px; border-radius: 10px; box-shadow: inset 0 0 0 1px var(--well-edge); font-size: 14px; font-weight: 600; color: inherit; text-decoration: none; }
 
   .t-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 12px; scrollbar-width: none; }
-  .t-row { position: relative; display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 12px; align-items: start; padding: 11px var(--gutter); }
-  .t-row + .t-row::before { content: ''; position: absolute; top: 0; left: calc(var(--gutter) + 34px); right: var(--gutter); height: 1px; background: var(--line); }
+  .t-row { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 9px; align-items: start; padding: 7px var(--gutter); }
+  .t-row + .t-row::before { content: ''; position: absolute; top: 0; left: calc(var(--gutter) + 29px); right: var(--gutter); height: 1px; background: var(--line); }
   .t-row:hover { background: var(--well); }
 
-  .t-check { width: 22px; height: 22px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--p, var(--muted)); color: var(--bg); transition: background-color 150ms ease; }
+  .t-check { width: 20px; height: 20px; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid var(--p, var(--muted)); color: var(--bg); transition: background-color 150ms ease; }
   .done .t-check { background: var(--p, var(--muted)); }
-  .t-body { display: flex; flex-direction: column; gap: 4px; min-width: 0; padding: 0; text-align: left; }
-  .t-ttl { font-size: 16px; font-weight: 500; line-height: 22px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .t-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; text-align: left; }
+  .t-ttl { font-size: 14px; font-weight: 500; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .open .t-ttl { display: block; line-clamp: unset; }
   .done .t-ttl { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
   .t-note, .t-sub { color: var(--muted); font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
