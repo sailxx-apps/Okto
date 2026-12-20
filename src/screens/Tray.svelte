@@ -150,7 +150,7 @@
       {@const key = i.task.id + i.date}
       {@const open = opened === key}
       {#if taskFilter === 'all' && i === upcoming[0]}<h2 class="t-upcoming">{store.t('upcomingTasks')}</h2>{/if}
-      <div class="t-row" class:done class:open>
+      <div class="t-row t-task-row" class:done class:open>
         <button type="button" class="t-check" style:--p={done ? state.color : PRIORITY_COLORS[i.task.priority]} aria-pressed={done} aria-label={i.task.title} onclick={() => store.toggleDone(i.task, i.date)}>
           <svg class="t-ring" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.75" /></svg>
           {#if done}<Icon name="check" size={14} />{/if}
@@ -243,11 +243,11 @@
   .t-day { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
   .t-add { margin: 0 var(--gutter) 6px; }
-  .t-compose { display: flex; align-items: center; gap: 6px; height: 44px; padding: 0 6px 0 14px; border-radius: 12px; background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }
+  .t-compose { display: flex; align-items: center; gap: 6px; height: 36px; padding: 0 4px 0 12px; border-radius: 10px; background: var(--well); box-shadow: inset 0 0 0 1px var(--well-edge); }
   .t-compose:focus-within { box-shadow: inset 0 0 0 1px var(--muted); }
-  .t-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 16px; outline: none; }
+  .t-input { flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-size: 14px; outline: none; }
   .t-input::placeholder { color: var(--muted); }
-  .t-options, .t-primary { display: grid; place-items: center; width: 32px; height: 32px; flex: 0 0 auto; border-radius: 9px; }
+  .t-options, .t-primary { display: grid; place-items: center; width: 28px; height: 28px; flex: 0 0 auto; border-radius: 8px; }
   .t-primary { background: var(--ink); color: var(--on-key); }
   .t-primary:disabled { opacity: .25; }
   .t-options:hover, .t-options[aria-expanded="true"] { background: var(--well); }
@@ -277,6 +277,7 @@
 
   .t-list { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 0 12px; scrollbar-width: none; }
   .t-row { position: relative; display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; column-gap: 9px; align-items: start; padding: 7px var(--gutter); }
+  .t-task-row { padding-block: 9px; }
   .t-row + .t-row::before { content: ''; position: absolute; top: 0; left: calc(var(--gutter) + 29px); right: var(--gutter); height: 1px; background: var(--line); }
   .t-row:hover { background: var(--well); }
 
@@ -286,6 +287,7 @@
   .t-check :global(svg:not(.t-ring)) { position: relative; }
   .t-body { display: flex; flex-direction: column; gap: 2px; min-width: 0; padding: 0; text-align: left; }
   .t-ttl { font-size: 14px; font-weight: 500; line-height: 19px; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .t-task-row .t-ttl { font-size: 15px; line-height: 20px; }
   .open .t-ttl { display: block; line-clamp: unset; }
   .done .t-ttl { color: var(--muted); text-decoration: line-through; text-decoration-thickness: 1px; }
   .t-note, .t-sub { color: var(--muted); font-size: 14px; line-height: 20px; white-space: pre-wrap; overflow-wrap: anywhere; }
