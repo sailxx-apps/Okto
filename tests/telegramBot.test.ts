@@ -6,10 +6,11 @@ function setup() {
   const languages = new Map<number, string>([[1, 'ru'], [2, 'ru']]);
   const captures = new Map<string, any>();
   let next = 0;
-  const key = (account: string, collection: string, id: string) => `${account}/${collection}/${id}`;
+  const accountId = (account: any) => typeof account === 'string' ? account : account.uid;
+  const key = (account: any, collection: string, id: string) => `${accountId(account)}/${collection}/${id}`;
   const repo = {
-    accountFor: async (id: number) => links.get(id),
-    list: async (account: string, collection: string) => [...docs.entries()].filter(([k]) => k.startsWith(`${account}/${collection}/`)).map(([, v]) => v.record),
+    accountFor: async (id: number) => links.has(id) ? { uid: links.get(id), auth: { token: 'test-only' } } : undefined,
+    list: async (account: any, collection: string) => [...docs.entries()].filter(([k]) => k.startsWith(`${accountId(account)}/${collection}/`)).map(([, v]) => v.record),
     read: async (account: string, collection: string, id: string) => docs.get(key(account, collection, id)),
     create: async (account: string, collection: string, id: string, record: any) => docs.set(key(account, collection, id), { record, version: 1 }),
     update: async (account: string, collection: string, id: string, record: any, version: number) => {
@@ -29,12 +30,13 @@ function setup() {
   });
   const msg = (user: number, text: string) => bot.message({ from: { id: user }, chat: { id: user, type: 'private' }, text });
   const click = (user: number, data: string) => bot.callback({ id: 'query', from: { id: user }, message: { from: { id: 999 }, chat: { id: user, type: 'private' } }, data });
-  return { bot, messages, answers, docs, links, drafts, languages, repo, msg, click };
+  return { bot, messages, answers, docs, links, drafts, captures, languages, repo, msg, click };
 }
 
 it('keeps multiple forwarded messages independent and bound to their account', async () => {
   const t = setup();
   await t.msg(1, 'First'); await t.msg(1, 'Second'); await t.msg(1, 'Third');
+  expect(t.captures.get('1/id1')).toEqual({ id: 'id1', owner: 'user1', text: 'First' });
   await t.click(1, 'capture:t:id1'); await t.click(1, 'capture:n:id2');
   expect(t.docs.get('user1/tasks/id1-0').record.title).toBe('First');
   expect(t.docs.get('user1/notes/id2-0').record.body).toBe('Second');

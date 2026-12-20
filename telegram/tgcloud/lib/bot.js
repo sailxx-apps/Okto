@@ -244,7 +244,7 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       const account = await requireAccount(user);
       if (!account) return;
       const id = randomId();
-      await state.setCapture(user, { id, account, text: input.trim() });
+      await state.setCapture(user, { id, owner: typeof account === 'string' ? account : account.uid, text: input.trim() });
       return send(user, 'Куда сохранить текст?', keyboard(
         [button('В задачи', `capture:t:${id}`), button('В заметки', `capture:n:${id}`)],
         [button('Отмена', `capturecancel:t:${id}`, undefined, '❌')],
@@ -335,7 +335,8 @@ export function createBot({ api, state, language, repo, randomId, now = Date.now
       const saved = await state.getCapture(user, id);
       const legacy = !saved && await state.get(user);
       const draft = saved || (legacy?.action === 'capture' && legacy.id === id ? legacy : null);
-      if (!draft || (draft.account && draft.account !== account)) return send(user, 'Текст больше не ожидает сохранения.');
+      const owner = typeof account === 'string' ? account : account.uid;
+      if (!draft || (saved && draft.owner !== owner)) return send(user, 'Текст больше не ожидает сохранения.');
       if (action === 'capturecancel') {
         if (saved) await state.deleteCapture(user, id); else await state.delete(user);
         return send(user, 'Отменено.');
